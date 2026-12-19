@@ -1,0 +1,5 @@
+# Modern sürüm (.venv, Python 3.10+ / PySide6) - Windows 10/11, Server 2016+
+PySide6>=6.7,<7.0
+requests>=2.31,<3.0
+pyodbc>=5.0
+pyinstaller>=6.0
