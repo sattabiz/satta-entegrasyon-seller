@@ -221,3 +221,29 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Satta Entegrasyon Seller ---
+# Python ortamları (.venv genel kurallarda)
+.venv_legacy/
+
+# Derleme çıktıları (build/ ve dist/ genel kurallarda)
+bridge/**/bin/
+bridge/**/obj/
+bridge/publish/
+installer/Output/
+installer/version.iss
+
+# IDE / yerel dosyalar
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.claude/
+*.log
+Thumbs.db
+Desktop.ini
+
+# Derleme için gerekli, genel kurallardan (*.spec, lib/) muaf
+!SattaEntegrasyonSeller.spec
+!bridge/LogoBridge/lib/

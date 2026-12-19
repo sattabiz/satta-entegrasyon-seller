@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    LogoBridge: Logo Objects (LObjects, 32-bit COM) ile Logo'ya satış siparişi yazan
+    küçük konsol uygulaması. Python uygulaması her iş için ayrı süreç olarak çalıştırır.
+
+    - x86 zorunlu: LObjects 32-bit bir COM bileşenidir.
+    - Self-contained: .NET runtime exe'nin yanında gelir, sunucuya ayrıca kurulmaz.
+    - Framework buyer'daki LogoBridge.Console ile aynı: net8.0-windows, runtime 8.0.25
+      (buyer publish klasöründeki coreclr.dll: 8.0.2526). Bu sürüm Windows Server 2012 R2'de çalışıyor;
+      buyer güncellenirse burası da aynı sürüme çekilmeli.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RuntimeFrameworkVersion>8.0.25</RuntimeFrameworkVersion>
+    <RootNamespace>LogoBridge</RootNamespace>
+    <AssemblyName>LogoBridge</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x86</PlatformTarget>
+    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>tr;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Logo'nun UnityObjects tip kütüphanesinden üretilmiş interop (buyer'daki ile aynı dosya). -->
+    <Reference Include="Interop.UnityObjects">
+      <HintPath>lib\Interop.UnityObjects.dll</HintPath>
+      <EmbedInteropTypes>False</EmbedInteropTypes>
+      <Private>True</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

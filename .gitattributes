@@ -1,0 +1,9 @@
+* text=auto
+# Windows betikleri CRLF kalmalı (cmd LF ile label/goto'da hata verebilir)
+*.bat text eol=crlf
+*.iss text eol=crlf
+*.csproj text eol=crlf
+# İkili dosyalar
+*.dll binary
+*.ico binary
+*.png binary

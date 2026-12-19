@@ -1,0 +1,134 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using UnityObjects;
+
+namespace LogoBridge;
+
+/// <summary>
+/// Logo satış siparişi (doSalesOrderSlip = ORFICHE TRCODE 1) oluşturur.
+/// Yalnızca agent-brief'teki alanlar yazılır: cari, tip 1 kalemler (kod, miktar, birim)
+/// ve Reference No. Fiyat ve ödeme bilgisi muhasebe tarafından sevkiyatta girilir.
+/// </summary>
+public static class SalesOrderWriter
+{
+    private static readonly string[] AllowedReferenceColumns = ["DOCODE", "DOCTRACKINGNR", "SPECODE"];
+    private const int LineTypeMaterial = 0;
+
+    public static BridgeResult Create(LogoSession session, SalesOrder order)
+    {
+        Validate(order);
+        dynamic data = session.App.NewDataObject(DataObjectType.doSalesOrderSlip);
+        try
+        {
+            data.New();
+            dynamic fields = data.DataFields;
+
+            var date = DateTime.ParseExact(order.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            fields.FieldByName("NUMBER").Value = "~";                       // Logo numarayı kendisi verir
+            fields.FieldByName("DATE").Value = date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+            fields.FieldByName("TIME").Value = PackTime(DateTime.Now);
+            fields.FieldByName("ARP_CODE").Value = order.CustomerCode;
+
+            if (!string.IsNullOrWhiteSpace(order.ReferenceNo))
+                SetByDbColumn(fields, order.ReferenceField, order.ReferenceNo);
+
+            dynamic lines = fields.FieldByName("TRANSACTIONS").Lines;
+            for (var index = 0; index < order.Lines.Count; index++)
+            {
+                var source = order.Lines[index];
+                lines.AppendLine();
+                dynamic line = lines[index];
+                line.FieldByName("TYPE").Value = LineTypeMaterial;
+                line.FieldByName("MASTER_CODE").Value = source.Code;
+                try { line.FillDefaults(); } catch { /* bazı sürümlerde yok */ }
+                line.FieldByName("QUANTITY").Value = source.Quantity;
+                if (!string.IsNullOrWhiteSpace(source.UnitCode))
+                    line.FieldByName("UNIT_CODE").Value = source.UnitCode;
+            }
+
+            if (!(bool)data.Post())
+                throw new BridgeException("Logo satış siparişini kaydetmedi.", "LOGO_POST_FAILED", CollectErrors(session, data));
+
+            var result = BridgeResult.Success($"Logo satış siparişi oluşturuldu (Satta {order.SattaOrderNo}).");
+            result.LogicalRef = ToInt(ReadByDbColumn(fields, "LOGICALREF"));
+            result.FicheNo = Convert.ToString(ReadByDbColumn(fields, "FICHENO"), CultureInfo.InvariantCulture) ?? "";
+            return result;
+        }
+        finally
+        {
+            try { Marshal.ReleaseComObject(data); } catch { /* yoksay */ }
+        }
+    }
+
+    private static void Validate(SalesOrder order)
+    {
+        if (string.IsNullOrWhiteSpace(order.CustomerCode))
+            throw new BridgeException("Cari kodu boş.", "ORDER_CUSTOMER_EMPTY");
+        if (order.Lines.Count == 0)
+            throw new BridgeException("Logo'ya gidecek kalem yok.", "ORDER_NO_LINES");
+        if (order.Lines.Any(l => string.IsNullOrWhiteSpace(l.Code)))
+            throw new BridgeException("Malzeme kodu boş olan kalem var.", "ORDER_LINE_CODE_EMPTY");
+        if (!AllowedReferenceColumns.Contains(order.ReferenceField.ToUpperInvariant()))
+            throw new BridgeException(
+                $"Reference No alanı {string.Join(" / ", AllowedReferenceColumns)} olmalı (gelen: '{order.ReferenceField}').",
+                "ORDER_REFERENCE_FIELD_INVALID");
+    }
+
+    /// <summary>
+    /// LObjects alanını Logo SQL sütun adıyla (DBFieldName) bulur ve yazar. Böylece
+    /// "DOCTRACKINGNR -> LObjects alan adı" gibi sürüme bağlı eşlemeler tahmin edilmez.
+    /// </summary>
+    private static void SetByDbColumn(dynamic fields, string dbColumn, object value)
+    {
+        dynamic? field = FindByDbColumn(fields, dbColumn);
+        if (field is null)
+            throw new BridgeException(
+                $"Logo sipariş nesnesinde '{dbColumn}' sütununa karşılık gelen alan bulunamadı.",
+                "LOGO_FIELD_NOT_FOUND");
+        field.Value = value;
+    }
+
+    private static object? ReadByDbColumn(dynamic fields, string dbColumn)
+    {
+        dynamic? field = FindByDbColumn(fields, dbColumn);
+        try { return field?.Value; } catch { return null; }
+    }
+
+    private static dynamic? FindByDbColumn(dynamic fields, string dbColumn)
+    {
+        int count = fields.Count;
+        for (var i = 0; i < count; i++)
+        {
+            dynamic field = fields[i];
+            string name = Convert.ToString(field.DBFieldName, CultureInfo.InvariantCulture) ?? "";
+            if (string.Equals(name, dbColumn, StringComparison.OrdinalIgnoreCase))
+                return field;
+        }
+        return null;
+    }
+
+    private static string CollectErrors(LogoSession session, dynamic data)
+    {
+        var parts = new List<string>();
+        try { parts.Add($"[{data.ErrorCode}] {data.ErrorDesc}"); } catch { }
+        try { string db = data.DBErrorDesc; if (!string.IsNullOrWhiteSpace(db)) parts.Add("DB: " + db); } catch { }
+        try
+        {
+            dynamic errors = data.ValidateErrors;
+            int count = errors.Count;
+            for (var i = 0; i < count; i++) parts.Add("Doğrulama: " + errors[i].Error);
+        }
+        catch { }
+        try { string app = session.App.GetLastErrorString(); if (!string.IsNullOrWhiteSpace(app)) parts.Add("Uygulama: " + app); } catch { }
+        return string.Join(" | ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+    }
+
+    /// <summary>Logo'nun paketlenmiş saat biçimi (buyer'daki PackTime ile aynı).</summary>
+    private static int PackTime(DateTime time) => time.Hour * 16777216 + time.Minute * 65536 + time.Second * 256;
+
+    private static int ToInt(object? value)
+    {
+        try { return value is null ? 0 : Convert.ToInt32(value, CultureInfo.InvariantCulture); }
+        catch { return 0; }
+    }
+}
