@@ -99,7 +99,7 @@ class Settings:
 
     SATTA_GROUP = "Satta Kullanıcı Girişi ve API Ayarları"
     SATTA_URL = "Base URL"
-    SATTA_URL_PLACEHOLDER = "Satta URL adresi giriniz"
+    SATTA_URL_PLACEHOLDER = "https://test.satta.biz (login linki de yapıştırılabilir)"
     SATTA_EMAIL = "E-posta"
     SATTA_EMAIL_PLACEHOLDER = "Satta e-posta"
     SATTA_PASSWORD = "Şifre"
