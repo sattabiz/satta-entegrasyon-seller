@@ -14,9 +14,19 @@ DEFAULT_BASE_URL = "https://test.satta.biz"
 # Body: {"api_user": {"email": "...", "password": "..."}} -> token
 LOGIN = "/api/v1/login.json"
 
-# Var olan uç nokta; satta-ruby#147 ile yeni alanlar ekleniyor.
-NEW_ORDERS = "/api/v1/supplier_order_list_by_state"
+# Login v1'de kalır (test sunucusunda /api/v2/login.json yok).
+
+# Satıcı sipariş listesi (v2). Parametreler:
+#   state       virgülle ayrılmış durumlar (zorunlu)
+#   include_all false -> seller_erp_order_no'su dolu (ERP'ye alınmış) siparişler gelmez
+#   page        1'den başlar; per_page en fazla 100
+# Yanıt: {"pagination": {page, per_page, total_pages, total_count}, "orders": [...]}
+NEW_ORDERS = "/api/v2/seller_order_list_by_state"
 NEW_ORDERS_STATE = "order_approved"
+NEW_ORDERS_INCLUDE_ALL = False
+NEW_ORDERS_PER_PAGE = 100
+# Sonsuz döngüye karşı üst sınır (100 x 50 = 5.000 sipariş).
+NEW_ORDERS_MAX_PAGES = 50
 
 # TODO(satta-ruby#148): Ürün find-or-create (erp_id ile).
 FIND_OR_CREATE_PRODUCT: Optional[str] = None

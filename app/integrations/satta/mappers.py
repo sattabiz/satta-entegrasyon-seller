@@ -2,7 +2,11 @@
 
 Satta'daki alan adları sadece bu dosyada geçer. API dokümanı geldiğinde alan
 adları ve gövde şekilleri burada güncellenir; ekranlar ve servisler etkilenmez.
-Şu anki şekiller agent-brief'teki "Satta API" tablosuna göre (satta-ruby#146-#150).
+Sipariş listesi: GET /api/v2/seller_order_list_by_state dokümanına göre.
+Diğer şekiller agent-brief'teki "Satta API" tablosuna göre (satta-ruby#148-#150).
+
+v2 listesinde eşleşen ürünün adı/birimi ve stok bilgisi gelmez; ad ve birim
+Logo kataloğundan tamamlanır (OrderService.fetch_orders).
 """
 from datetime import date, datetime
 from typing import Any, Dict, Iterable, List, Optional
@@ -11,12 +15,17 @@ from app.domain.models import Order, OrderLine, ProductUpsert
 
 # --- Yanıt kapları -----------------------------------------------------------
 ORDER_LIST_KEYS = ("orders", "data", "result")
-LINE_LIST_KEYS = ("products_proposals", "products", "lines")
+LINE_LIST_KEYS = ("products", "products_proposals", "lines")
 PRODUCT_ID_KEYS = ("company_product_id", "id")
 
 
 def orders_from_response(payload: Any) -> List[Order]:
     return [order_from_json(item) for item in _first_list(payload, ORDER_LIST_KEYS) if isinstance(item, dict)]
+
+
+def total_pages_from_response(payload: Any) -> Optional[int]:
+    pagination = payload.get("pagination") if isinstance(payload, dict) else None
+    return _int(pagination.get("total_pages")) if isinstance(pagination, dict) else None
 
 
 def order_from_json(data: Dict[str, Any]) -> Order:
@@ -25,12 +34,14 @@ def order_from_json(data: Dict[str, Any]) -> Order:
         for position, item in enumerate(_first_list(data, LINE_LIST_KEYS), start=1)
         if isinstance(item, dict)
     ]
+    customer = data.get("customer") if isinstance(data.get("customer"), dict) else {}
     return Order(
         id=int(data["id"]),
         order_no=_text(data.get("order_no") or data.get("id")),
-        customer_name=_text(data.get("customer_company_name")),
+        customer_name=_text(customer.get("name") or data.get("customer_company_name")),
         order_date=_date(data.get("order_date")),
-        client_erp_id=_int(data.get("client_erp_id")),
+        # v2 dokümanında yok; Satta eklerse sipariş ya da customer içinden okunur.
+        client_erp_id=_int(data.get("client_erp_id") or customer.get("client_erp_id")),
         logo_order_no=_text(data.get("seller_erp_order_no")),
         lines=lines,
     )
@@ -47,11 +58,11 @@ def line_from_json(data: Dict[str, Any], position: int) -> OrderLine:
         category_id=_int(data.get("category_id")),
         tax_rate=_float(data.get("tax_rate")),
         seller_company_product_id=_int(data.get("seller_company_product_id")),
-        erp_id=_text(data.get("erp_id")),
+        erp_id=_text(data.get("seller_company_product_erp_id") or data.get("erp_id")),
         product_name=_text(data.get("product_name")),
         product_unit=_text(data.get("product_unit")),
         product_is_stock=bool(data.get("stock_item")),
-        red_no=_text(data.get("red_no")),
+        red_no=_text(data.get("mrp_ref_no")),  # kırmızı numara
     )
 
 
@@ -86,7 +97,7 @@ def save_logo_order_body(order_id: int, logo_order_no: str, red_numbers: Dict[in
         "order_id": order_id,
         "seller_erp_order_no": logo_order_no,
         "products_proposals": [
-            {"products_proposal_id": line_id, "red_no": red_no} for line_id, red_no in red_numbers.items()
+            {"products_proposal_id": line_id, "mrp_ref_no": red_no} for line_id, red_no in red_numbers.items()
         ],
     }
 

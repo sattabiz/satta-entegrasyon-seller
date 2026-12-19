@@ -56,6 +56,10 @@ def check_order(order: Order) -> SendCheck:
     for line in order.logo_lines:
         if line.is_matched and not line.erp_id:
             check.errors.append("{}: Eşleşen ürünün Logo kodu (erp_id) boş.".format(_label(line)))
+        elif line.is_matched and not line.product_unit:
+            check.errors.append(
+                "{}: '{}' kodlu ürün Logo kataloğunda bulunamadı (birim alınamadı).".format(_label(line), line.erp_id)
+            )
         warning = unit_warning(line)
         if warning:
             check.warnings.append(warning)
