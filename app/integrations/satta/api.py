@@ -9,7 +9,17 @@ from app.config.schema import SattaSettings
 from app.core.errors import ConfigurationError
 from app.domain.models import Order, ProductUpsert
 from app.integrations.satta import endpoints, mappers
+from app.integrations.satta.errors import SUPPORT
 from app.integrations.satta.http_client import SattaHttpClient
+
+ORDER_LIST_ACTION = "Satta'dan sipariş listesi alınamadı"
+_ORDER_LIST_HINTS = {
+    400: "Uygulama Satta'ya sipariş durumunu (state) göndermedi. Bu bir uygulama hatasıdır. " + SUPPORT,
+    403: "Satta hesabınızın satıcı siparişlerini listeleme yetkisi yok. Hesabın Satta'da "
+         "'sell_manager' veya 'hybrid_manager' rolünde olması gerekir; Satta yöneticinizle görüşün.",
+    422: "Uygulamanın istediği sipariş durumu ({}) Satta'da tanımlı değil. Bu bir uygulama ayarı hatasıdır. {}"
+         .format(endpoints.NEW_ORDERS_STATE, SUPPORT),
+}
 
 try:  # Python 3.8: typing.Protocol mevcut
     from typing import Protocol
@@ -36,7 +46,9 @@ class HttpSattaSellerApi:
         orders: List[Order] = []
         seen = set()
         for page in range(1, endpoints.NEW_ORDERS_MAX_PAGES + 1):
-            payload = self._client.get(endpoints.NEW_ORDERS, params=_order_list_params(page))
+            payload = self._client.get(
+                endpoints.NEW_ORDERS, _order_list_params(page), action=ORDER_LIST_ACTION, hints=_ORDER_LIST_HINTS
+            )
             batch = mappers.orders_from_response(payload)
             for order in batch:
                 if order.id not in seen:  # sayfalar arası kayma olursa tekrarı ele
@@ -48,16 +60,28 @@ class HttpSattaSellerApi:
         return orders
 
     def find_or_create_product(self, request: ProductUpsert) -> int:
-        payload = self._client.post(_require(endpoints.FIND_OR_CREATE_PRODUCT, "#148"), mappers.product_upsert_body(request))
+        payload = self._client.post(
+            _require(endpoints.FIND_OR_CREATE_PRODUCT, "#148"),
+            mappers.product_upsert_body(request),
+            action="Ürün ({}) Satta'da bulunamadı/oluşturulamadı".format(request.erp_id),
+        )
         return mappers.product_id_from_response(payload)
 
     def assign_product(self, order_id: int, line_id: int, company_product_id: int) -> None:
         path = _require(endpoints.ASSIGN_LINE_PRODUCT, "#149").format(order_id=order_id, line_id=line_id)
-        self._client.post(path, mappers.assign_product_body(line_id, company_product_id))
+        self._client.post(
+            path,
+            mappers.assign_product_body(line_id, company_product_id),
+            action="Sipariş {} kalemi Satta'da ürünle eşleştirilemedi".format(order_id),
+        )
 
     def save_logo_order(self, order_id: int, logo_order_no: str, red_numbers: Dict[int, str]) -> None:
         path = _require(endpoints.SAVE_LOGO_ORDER, "#150").format(order_id=order_id)
-        self._client.post(path, mappers.save_logo_order_body(order_id, logo_order_no, red_numbers))
+        self._client.post(
+            path,
+            mappers.save_logo_order_body(order_id, logo_order_no, red_numbers),
+            action="Logo sipariş no ({}) Satta'daki {} numaralı siparişe kaydedilemedi".format(logo_order_no, order_id),
+        )
 
 
 def _order_list_params(page: int) -> Dict[str, str]:
