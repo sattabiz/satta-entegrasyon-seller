@@ -44,7 +44,7 @@ class AppContext:
         self.settings: AppSettings = self.store.load()
         satta_api = create_satta_api(self.settings.satta, on_token_changed=self._save_token)
         self.catalog = CatalogService(build_catalog_repository(self.settings))
-        self.orders = OrderService(satta_api, self.settings.rules, self.pending)
+        self.orders = OrderService(satta_api, self.settings.rules, self.pending, self.catalog)
         self.sender = SendService(
             satta_api, self.catalog, build_logo_writer(self.settings), self.settings.rules, self.pending
         )

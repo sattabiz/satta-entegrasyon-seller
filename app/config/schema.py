@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 SHARED = "shared"
 USER = "user"
 
-REFERENCE_FIELDS = ("DOCODE", "DOCTRACKINGNR", "SPECODE")
+REFERENCE_FIELDS = ("DOCTRACKINGNR", "DOCODE", "SPECODE")
 TAX_SOURCE_SATTA_LINE = "satta_line"
 TAX_SOURCE_LOGO_ITEM = "logo_item"
 TAX_SOURCES = (TAX_SOURCE_SATTA_LINE, TAX_SOURCE_LOGO_ITEM)
@@ -54,8 +54,8 @@ class LogoUserSettings:
 
 @dataclass
 class PpmRules:
-    # Kırmızı numaraların yazılacağı ORFICHE alanı. PPM'de hangisi olduğu henüz netleşmedi.
-    reference_field: str = _f("DOCODE", SHARED, env="PPM_REFERENCE_FIELD")
+    # Kırmızı numaraların yazılacağı ORFICHE alanı: PPM'de Doküman İzleme No.
+    reference_field: str = _f("DOCTRACKINGNR", SHARED, env="PPM_REFERENCE_FIELD")
     # find-or-create'te gönderilecek KDV oranının kaynağı. Karar verilmedi; ayardan değişir.
     tax_rate_source: str = _f(TAX_SOURCE_SATTA_LINE, SHARED, env="PPM_TAX_RATE_SOURCE")
 

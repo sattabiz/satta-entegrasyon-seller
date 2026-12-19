@@ -96,7 +96,9 @@ class SettingsPage(QWidget):
         column.addWidget(user)
 
         rules = FormGroup(S.RULES_GROUP, hint=S.SHARED_HINT)
-        self.reference_field = rules.add_row(S.REFERENCE_FIELD, combo((name, name) for name in REFERENCE_FIELDS))
+        self.reference_field = rules.add_row(
+            S.REFERENCE_FIELD, combo((S.REFERENCE_FIELD_LABELS.get(name, name), name) for name in REFERENCE_FIELDS)
+        )
         rules.add_widget(label(S.REFERENCE_FIELD_HINT, "hint"))
         self.tax_source = rules.add_row(
             S.TAX_SOURCE,

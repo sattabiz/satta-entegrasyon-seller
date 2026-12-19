@@ -145,6 +145,11 @@ class Settings:
     RULES_GROUP = "PPM Sipariş Kuralları"
     REFERENCE_FIELD = "Reference No alanı"
     REFERENCE_FIELD_HINT = "Kırmızı numaraların yazılacağı Logo sipariş alanı (ORFICHE)"
+    REFERENCE_FIELD_LABELS = {
+        "DOCTRACKINGNR": "Doküman İzleme No (DOCTRACKINGNR)",
+        "DOCODE": "Belge No (DOCODE)",
+        "SPECODE": "Özel Kod (SPECODE)",
+    }
     TAX_SOURCE = "KDV oranı kaynağı"
     TAX_SOURCE_SATTA = "Satta sipariş kalemi"
     TAX_SOURCE_LOGO = "Logo malzeme kartı"

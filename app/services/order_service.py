@@ -7,7 +7,11 @@ apply_match ile işlenir.
 Katibin girdiği stok işaretleri ve kırmızı numaralar Logo'ya gönderilene kadar
 Satta'da tutulmaz (agent-brief, API #4); liste yenilendiğinde kaybolmasınlar
 diye burada taslak olarak saklanır.
+
+Satta v2 sipariş listesi eşleşen ürünün yalnızca Logo kodunu verir; adı ve
+birimi Logo kataloğundan (önbellekten) tamamlanır.
 """
+import logging
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
@@ -16,7 +20,10 @@ from app.core.errors import AppError
 from app.domain.models import CatalogItem, Order, OrderLine, ProductUpsert
 from app.domain.send_rules import unit_warning
 from app.integrations.satta.api import SattaSellerApi
+from app.services.catalog_service import CatalogService
 from app.services.pending_writebacks import PendingWritebacks
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -26,8 +33,15 @@ class _Draft:
 
 
 class OrderService:
-    def __init__(self, api: SattaSellerApi, rules: PpmRules, pending: PendingWritebacks):
+    def __init__(
+        self,
+        api: SattaSellerApi,
+        rules: PpmRules,
+        pending: PendingWritebacks,
+        catalog: Optional[CatalogService] = None,
+    ):
         self._api = api
+        self._catalog = catalog
         self._rules = rules
         self._pending = pending
         self._drafts: Dict[int, _Draft] = {}
@@ -40,7 +54,29 @@ class OrderService:
         for order in orders:
             if not order.is_sent and order.id in pending:
                 order.logo_order_no = pending[order.id]
+        self._fill_products_from_catalog(orders)
         return orders
+
+    def _fill_products_from_catalog(self, orders: List[Order]) -> None:
+        """Eşleşmiş kalemlerde eksik ürün adı/birimini Logo kataloğundan doldurur."""
+        missing = [
+            line
+            for order in orders
+            for line in order.lines
+            if line.is_matched and line.erp_id and not (line.product_name and line.product_unit)
+        ]
+        if not missing or self._catalog is None:
+            return
+        try:
+            items = {item.code: item for item in self._catalog.all_products()}
+        except AppError as exc:  # Logo SQL ayarlı değilse siparişler yine listelenir
+            log.warning("Ürün adı/birimi Logo kataloğundan alınamadı: %s", exc)
+            return
+        for line in missing:
+            item = items.get(line.erp_id)
+            if item is not None:
+                line.product_name = line.product_name or item.name
+                line.product_unit = line.product_unit or item.unit
 
     def adopt_orders(self, orders: List[Order]) -> None:
         for order in orders:

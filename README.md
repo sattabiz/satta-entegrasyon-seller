@@ -79,7 +79,7 @@ stdin JSON → stdout JSON (şifre diske yazılmaz):
 {"command": "create_sales_order",
  "credentials": {"logo_user": "...", "logo_password": "...", "firm_no": 1, "period_no": 1},
  "order": {"satta_order_no": "10482", "customer_code": "120.01.001", "date": "2026-12-17",
-           "reference_field": "DOCODE", "reference_no": "308947-8",
+           "reference_field": "DOCTRACKINGNR", "reference_no": "308947-8",
            "lines": [{"code": "150.40.60", "quantity": 1000, "unit_code": "ADET"}]}}
 ```
 
