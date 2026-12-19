@@ -8,6 +8,9 @@ giriş yapılır.
 Satta hata durumunu bazen HTTP 200 ile, gövdedeki "status" alanında döner
 (ör. hatalı girişte {"status": 401, "response_message": "Giriş başarısız."}).
 Bu yüzden durum kodu olarak önce gövdedeki değere bakılır.
+
+Hata metinleri errors.py'de kurulur: Satta'nın response_message'ı, katibe öneri
+ve destek için request_id birlikte gösterilir.
 """
 import base64
 import json
@@ -19,8 +22,9 @@ from urllib.parse import urlsplit
 
 import requests
 
-from app.core.errors import ConfigurationError, IntegrationError
+from app.core.errors import ConfigurationError
 from app.integrations.satta import endpoints
+from app.integrations.satta.errors import SattaApiError, connection_error, hint_for, text_field
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +32,7 @@ TIMEOUT_SECONDS = 30
 _TOKEN_KEYS = ("jwt", "token", "access_token", "auth_token", "id_token")
 _TOKEN_CONTAINERS = ("data", "result", "response", "session", "user")
 _MESSAGE_KEYS = ("response_message", "message", "error", "error_message", "detail")
+LOGIN_ACTION = "Satta'ya giriş yapılamadı"
 
 
 _API_PATH = re.compile(r"/api(?:[/-].*)?$", re.IGNORECASE)
@@ -79,16 +84,30 @@ class SattaHttpClient:
     # --- Oturum ---------------------------------------------------------------
     def login(self) -> str:
         if not self._email or not self._password:
-            raise ConfigurationError("Satta e-posta ve şifre ayarlarda boş.")
+            raise ConfigurationError(
+                "Satta e-posta adresi veya şifresi girilmemiş.\n\n"
+                "Ne yapmalı: Ayarlar > Satta bölümünde e-posta ve şifrenizi girip 'Giriş Yap' ile deneyin."
+            )
         response = self._send(
             "POST",
             endpoints.LOGIN,
             json_body={"api_user": {"email": self._email, "password": self._password}},
             authenticated=False,
+            action=LOGIN_ACTION,
         )
+        if _status(response) >= 400:
+            # Girişte 403 de "hesap bilgisi kabul edilmedi" anlamına gelir.
+            raise _api_error(LOGIN_ACTION, "POST " + endpoints.LOGIN, response, {403: hint_for(401)})
         token = _extract_token(_safe_json(response))
-        if _status(response) >= 400 or not token:
-            raise IntegrationError(_error_text("Satta girişi başarısız oldu", response))
+        if not token:
+            raise SattaApiError(
+                LOGIN_ACTION,
+                _status(response),
+                "Giriş yanıtında oturum anahtarı (token) yok.",
+                text_field(_safe_json(response), "request_id"),
+                "POST " + endpoints.LOGIN,
+                "Satta adresinin doğru olduğunu kontrol edin. " + hint_for(0),
+            )
         self._set_token(token)
         return token
 
@@ -102,26 +121,31 @@ class SattaHttpClient:
         return self._token
 
     # --- İstekler -------------------------------------------------------------
-    def get(self, path: str, params: Optional[Dict[str, Any]] = None) -> Any:
-        return self._request("GET", path, params=params)
+    # action: hata olursa katibe gösterilecek "ne yapılamadı" cümlesi.
+    # hints: bu işleme özel öneriler (durum kodu -> metin).
+    def get(self, path: str, params: Optional[Dict[str, Any]] = None, action: str = "", hints=None) -> Any:
+        return self._request("GET", path, action, hints, params=params)
 
-    def post(self, path: str, body: Dict[str, Any]) -> Any:
-        return self._request("POST", path, json_body=body)
+    def post(self, path: str, body: Dict[str, Any], action: str = "", hints=None) -> Any:
+        return self._request("POST", path, action, hints, json_body=body)
 
-    def put(self, path: str, body: Dict[str, Any]) -> Any:
-        return self._request("PUT", path, json_body=body)
+    def put(self, path: str, body: Dict[str, Any], action: str = "", hints=None) -> Any:
+        return self._request("PUT", path, action, hints, json_body=body)
 
-    def _request(self, method: str, path: str, **kwargs) -> Any:
+    def _request(self, method: str, path: str, action: str, hints: Optional[Dict[int, str]], **kwargs) -> Any:
+        action = action or "Satta isteği tamamlanamadı"
         self.ensure_token()
-        response = self._send(method, path, **kwargs)
+        response = self._send(method, path, action=action, **kwargs)
         if _status(response) in _AUTH_FAILED:
             self.login()
-            response = self._send(method, path, **kwargs)
+            response = self._send(method, path, action=action, **kwargs)
         if _status(response) >= 400:
-            raise IntegrationError(_error_text("Satta isteği başarısız oldu ({} {})".format(method, path), response))
+            raise _api_error(action, "{} {}".format(method, path), response, hints)
         return _safe_json(response)
 
-    def _send(self, method, path, params=None, json_body=None, authenticated=True) -> requests.Response:
+    def _send(
+        self, method, path, params=None, json_body=None, authenticated=True, action: str = ""
+    ) -> requests.Response:
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
         if authenticated:
             headers["Authorization"] = self._token
@@ -130,7 +154,7 @@ class SattaHttpClient:
                 method, self._base_url + path, params=params, json=json_body, headers=headers, timeout=TIMEOUT_SECONDS
             )
         except requests.RequestException as exc:
-            raise IntegrationError("Satta'ya bağlanılamadı: {}".format(exc)) from exc
+            raise connection_error(action or "Satta isteği tamamlanamadı", self._base_url, exc) from exc
 
     def _set_token(self, token: str) -> None:
         self._token = token
@@ -171,16 +195,31 @@ def _extract_token(payload: Any) -> str:
     return ""
 
 
-def _error_text(prefix: str, response: requests.Response) -> str:
+def _api_error(
+    action: str, where: str, response: requests.Response, hints: Optional[Dict[int, str]] = None
+) -> SattaApiError:
+    status = _status(response)
     payload = _safe_json(response)
-    message = ""
+    return SattaApiError(
+        action,
+        status,
+        _satta_message(response, payload),
+        text_field(payload, "request_id"),
+        where,
+        hint_for(status, hints),
+    )
+
+
+def _satta_message(response: requests.Response, payload: Any) -> str:
     if isinstance(payload, dict):
         message = next((str(payload[k]).strip() for k in _MESSAGE_KEYS if payload.get(k)), "")
-        if not message:
-            message = _join_errors(payload.get("errors"))
-    if not message:
-        message = (response.text or "").strip()[:300]
-    return "{}. HTTP {}. {}".format(prefix, _status(response), message).strip()
+        message = message or _join_errors(payload.get("errors"))
+        if message:
+            return message
+    text = (response.text or "").strip()
+    if text.startswith("<"):  # Rails hata sayfası vb.: HTML'i katibe göstermeyiz
+        return "Satta beklenen veri yerine bir web sayfası döndürdü (adres veya API yolu hatalı olabilir)."
+    return text[:300]
 
 
 def _join_errors(errors: Any) -> str:

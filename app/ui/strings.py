@@ -173,6 +173,13 @@ class Update:
 
 class Common:
     ERROR_TITLE = "Hata"
+    UNEXPECTED_ERROR = (
+        "Beklenmeyen bir program hatası oluştu.\n\n"
+        "Hata: {} {}\n"
+        "Ne yapmalı: İşlemi tekrar deneyin. Sürerse bu mesajı ve log klasöründeki app.log dosyasını "
+        "destek ekibine iletin.\n\n"
+        "Log klasörü: {}"
+    )
     INFO_TITLE = "Bilgi"
     WARNING_TITLE = "Uyarı"
     YES = "Evet"

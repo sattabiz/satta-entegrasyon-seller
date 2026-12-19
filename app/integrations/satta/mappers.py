@@ -12,15 +12,25 @@ from datetime import date, datetime
 from typing import Any, Dict, Iterable, List, Optional
 
 from app.domain.models import Order, OrderLine, ProductUpsert
+from app.integrations.satta.errors import SattaDataError
 
 # --- Yanıt kapları -----------------------------------------------------------
 ORDER_LIST_KEYS = ("orders", "data", "result")
-LINE_LIST_KEYS = ("products", "products_proposals", "lines")
+# Gerçek yanıtta "products_proposals", dokümanda "products": ikisi de okunur.
+LINE_LIST_KEYS = ("products_proposals", "products", "lines")
+ORDER_ID_KEYS = ("id",)
+LINE_ID_KEYS = ("products_proposal_id", "id")
 PRODUCT_ID_KEYS = ("company_product_id", "id")
 
 
 def orders_from_response(payload: Any) -> List[Order]:
-    return [order_from_json(item) for item in _first_list(payload, ORDER_LIST_KEYS) if isinstance(item, dict)]
+    if isinstance(payload, dict) and not any(isinstance(payload.get(key), list) for key in ORDER_LIST_KEYS):
+        raise SattaDataError("Sipariş listesi", "Yanıtta sipariş listesi ('orders') yok.")
+    return [
+        order_from_json(item, position)
+        for position, item in enumerate(_first_list(payload, ORDER_LIST_KEYS), start=1)
+        if isinstance(item, dict)
+    ]
 
 
 def total_pages_from_response(payload: Any) -> Optional[int]:
@@ -28,15 +38,17 @@ def total_pages_from_response(payload: Any) -> Optional[int]:
     return _int(pagination.get("total_pages")) if isinstance(pagination, dict) else None
 
 
-def order_from_json(data: Dict[str, Any]) -> Order:
+def order_from_json(data: Dict[str, Any], position: int = 1) -> Order:
+    order_id = _required_int(data, ORDER_ID_KEYS, "Listedeki {}. sipariş".format(position), "sipariş kimliği")
+    where = "Sipariş {}".format(order_id)
     lines = [
-        line_from_json(item, position)
-        for position, item in enumerate(_first_list(data, LINE_LIST_KEYS), start=1)
+        line_from_json(item, line_position, where)
+        for line_position, item in enumerate(_first_list(data, LINE_LIST_KEYS), start=1)
         if isinstance(item, dict)
     ]
     customer = data.get("customer") if isinstance(data.get("customer"), dict) else {}
     return Order(
-        id=int(data["id"]),
+        id=order_id,
         order_no=_text(data.get("order_no") or data.get("id")),
         customer_name=_text(customer.get("name") or data.get("customer_company_name")),
         order_date=_date(data.get("order_date")),
@@ -47,9 +59,11 @@ def order_from_json(data: Dict[str, Any]) -> Order:
     )
 
 
-def line_from_json(data: Dict[str, Any], position: int) -> OrderLine:
+def line_from_json(data: Dict[str, Any], position: int, where: str = "Sipariş") -> OrderLine:
+    name = _text(data.get("name"))
+    line_where = "{}, {}. kalem{}".format(where, position, " ({})".format(name) if name else "")
     return OrderLine(
-        id=int(data["products_proposal_id"]),
+        id=_required_int(data, LINE_ID_KEYS, line_where, "kalem kimliği"),
         position=position,
         name=_text(data.get("name")),
         description=_text(data.get("description")),
@@ -103,6 +117,15 @@ def save_logo_order_body(order_id: int, logo_order_no: str, red_numbers: Dict[in
 
 
 # --- Yardımcılar ---------------------------------------------------------------
+def _required_int(data: Dict[str, Any], keys: Iterable[str], where: str, what: str) -> int:
+    for key in keys:
+        value = _int(data.get(key))
+        if value is not None:
+            return value
+    names = " / ".join("'{}'".format(key) for key in keys)
+    raise SattaDataError(where, "{} ({}) yanıtta yok ya da sayı değil.".format(what[0].upper() + what[1:], names))
+
+
 def _first_list(payload: Any, keys: Iterable[str]) -> List[Any]:
     if isinstance(payload, list):
         return payload
