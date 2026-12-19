@@ -8,7 +8,8 @@ Herkes Logo'ya kendi hesabıyla girer: Logo kullanıcı/parola ve Satta hesabı 
 from app.config.schema import REFERENCE_FIELDS, TAX_SOURCE_LOGO_ITEM, TAX_SOURCE_SATTA_LINE, AppSettings
 from app.core.qt import QCheckBox, QSpinBox, QWidget, Signal
 from app.core.tasks import TaskRunner
-from app.integrations.satta.http_client import SattaHttpClient, is_token_expired
+from app.integrations.satta.endpoints import DEFAULT_BASE_URL
+from app.integrations.satta.http_client import SattaHttpClient, is_token_expired, normalize_base_url
 from app.services.connection_tests import test_logo
 from app.services.context import AppContext
 from app.ui import strings
@@ -112,7 +113,7 @@ class SettingsPage(QWidget):
         self._loading = True
         try:
             s = self._ctx.store.load()
-            self.satta_url.setText(s.satta.base_url)
+            self.satta_url.setText(normalize_base_url(s.satta.base_url) or DEFAULT_BASE_URL)
             self.satta_email.setText(s.satta.email)
             self.satta_password.setText(s.satta.password)
             self.satta_token.setText(s.satta.token)
@@ -135,7 +136,7 @@ class SettingsPage(QWidget):
 
     def collect(self) -> AppSettings:
         s = AppSettings()
-        s.satta.base_url = self.satta_url.text().strip()
+        s.satta.base_url = normalize_base_url(self.satta_url.text()) or DEFAULT_BASE_URL
         s.satta.email = self.satta_email.text().strip()
         s.satta.password = self.satta_password.text()
         s.satta.token = self.satta_token.text().strip()
@@ -181,6 +182,7 @@ class SettingsPage(QWidget):
 
         def done(token):
             self.satta_login_button.setEnabled(True)
+            self.satta_url.setText(client.base_url)
             self.satta_token.setText(token)
             self._ctx.store.save(self.collect())
             self._ctx.reload()
