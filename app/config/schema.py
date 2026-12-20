@@ -27,7 +27,11 @@ class SattaSettings:
     use_stub: bool = _f(True, SHARED, env="SATTA_USE_STUB")
     email: str = _f("", USER, env="SATTA_EMAIL")
     password: str = _f("", USER, secret=True, env="SATTA_PASSWORD")
-    token: str = _f("", USER, secret=True)
+    # Satta API anahtarı (POST /api/v2/login). Anahtarın kendisi şifreli saklanır;
+    # ön eki ve bitiş tarihi ekranda gösterilir.
+    api_key: str = _f("", USER, secret=True)
+    api_key_prefix: str = _f("", USER)
+    api_key_expires_at: str = _f("", USER)
 
 
 @dataclass

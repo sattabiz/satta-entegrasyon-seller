@@ -11,10 +11,17 @@ from typing import Optional
 # (canlı, test ...) tüm istekler o adrese gider; bkz. http_client.normalize_base_url.
 DEFAULT_BASE_URL = "https://test.satta.biz"
 
-# Body: {"api_user": {"email": "...", "password": "..."}} -> token
-LOGIN = "/api/v1/login.json"
+# Giriş: e-posta/şifre karşılığında yeni bir API anahtarı (201, "api_key").
+# Body: {"email": "...", "password": "...", "name": "<anahtarın adı>"}
+# Anahtar 30 gün geçerlidir; her girişte yeni anahtar oluşur (en fazla 10 aktif),
+# bu yüzden bir kez alınıp saklanır, her istekte giriş yapılmaz.
+LOGIN = "/api/v2/login"
+API_KEY_NAME = "Satta Entegrasyon Satıcı"
 
-# Login v1'de kalır (test sunucusunda /api/v2/login.json yok).
+# API anahtarının isteklerde gönderilme biçimi.
+# TODO(doğrulanacak): dokümanda yazmıyor; Satta'dan teyit edilince gerekirse burada değişir.
+AUTH_HEADER = "Authorization"
+AUTH_VALUE = "Bearer {key}"
 
 # Satıcı sipariş listesi (v2). Parametreler:
 #   state       virgülle ayrılmış durumlar (zorunlu)

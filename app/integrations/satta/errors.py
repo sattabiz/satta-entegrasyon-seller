@@ -20,8 +20,8 @@ SUPPORT_NO_ID = "Bu mesajı Satta destek ekibine iletin."
 # Durum koduna göre öneriler; bir işlem kendi önerisini verebilir (hints=...).
 _HINTS: Dict[int, str] = {
     400: "Satta isteği eksik bilgiyle aldı. Bu bir uygulama hatasıdır. " + SUPPORT,
-    401: "Satta e-posta adresiniz veya şifreniz kabul edilmedi. Ayarlar > Satta bölümünde "
-         "bilgilerinizi kontrol edip 'Giriş Yap' ile tekrar deneyin.",
+    401: "Satta API anahtarınızı kabul etmedi (iptal edilmiş ya da süresi dolmuş olabilir). "
+         "Ayarlar > Satta bölümünde 'Satta'ya Giriş Yap' ile yeni anahtar alın.",
     403: "Satta hesabınızın bu işlem için yetkisi yok. Satta'daki yöneticinizle görüşün.",
     404: "Satta adresi ya da API yolu bulunamadı. Ayarlar > Satta bölümündeki adresi kontrol edin "
          "(ör. https://test.satta.biz).",

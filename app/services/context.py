@@ -13,7 +13,8 @@ from app.core.paths import bridge_executable
 from app.integrations.logo.bridge import LogoBridgeClient
 from app.integrations.logo.catalog_repository import SqlCatalogRepository
 from app.integrations.logo.demo import DemoCatalogRepository, DemoLogoOrderWriter
-from app.integrations.satta.api import create_satta_api
+from app.integrations.satta.api import create_satta_api, store_api_key
+from app.integrations.satta.api_key import ApiKey
 from app.services.catalog_service import CatalogService
 from app.services.order_service import OrderService
 from app.services.pending_writebacks import PendingWritebacks
@@ -42,15 +43,16 @@ class AppContext:
 
     def reload(self) -> None:
         self.settings: AppSettings = self.store.load()
-        satta_api = create_satta_api(self.settings.satta, on_token_changed=self._save_token)
+        satta_api = create_satta_api(self.settings.satta, on_api_key_changed=self._save_api_key)
         self.catalog = CatalogService(build_catalog_repository(self.settings))
         self.orders = OrderService(satta_api, self.settings.rules, self.pending, self.catalog)
         self.sender = SendService(
             satta_api, self.catalog, build_logo_writer(self.settings), self.settings.rules, self.pending
         )
 
-    def _save_token(self, token: str) -> None:
+    def _save_api_key(self, api_key: ApiKey) -> None:
+        """Arka planda alınan yeni anahtarı kaydeder (bir sonraki açılışta yeniden giriş gerekmez)."""
         current = self.store.load()
-        current.satta.token = token
+        store_api_key(current.satta, api_key)
         self.store.save(current)
-        self.settings.satta.token = token
+        store_api_key(self.settings.satta, api_key)
