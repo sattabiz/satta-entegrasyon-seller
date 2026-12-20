@@ -8,8 +8,10 @@ Herkes Logo'ya kendi hesabıyla girer: Logo kullanıcı/parola ve Satta hesabı 
 from app.config.schema import REFERENCE_FIELDS, TAX_SOURCE_LOGO_ITEM, TAX_SOURCE_SATTA_LINE, AppSettings
 from app.core.qt import QCheckBox, QSpinBox, QWidget, Signal
 from app.core.tasks import TaskRunner
+from app.integrations.satta.api import api_key_from_settings, store_api_key
+from app.integrations.satta.api_key import ApiKey
 from app.integrations.satta.endpoints import DEFAULT_BASE_URL
-from app.integrations.satta.http_client import SattaHttpClient, is_token_expired, normalize_base_url
+from app.integrations.satta.http_client import SattaHttpClient, normalize_base_url
 from app.services.connection_tests import test_logo
 from app.services.context import AppContext
 from app.ui import strings
@@ -42,6 +44,7 @@ class SettingsPage(QWidget):
         self._ctx = context
         self._tasks = tasks
         self._loading = False
+        self._api_key = ApiKey()  # tam anahtar yalnızca burada ve şifreli ayar dosyasında durur
 
         root = vbox(self, margin=TOKENS.space.lg, spacing=TOKENS.space.md)
         root.addWidget(label(S.TITLE, "title"))
@@ -67,10 +70,10 @@ class SettingsPage(QWidget):
         self.satta_url = group.add_row(S.SATTA_URL, text_field(S.SATTA_URL_PLACEHOLDER))
         self.satta_email = group.add_row(S.SATTA_EMAIL, text_field(S.SATTA_EMAIL_PLACEHOLDER))
         self.satta_password = group.add_row(S.SATTA_PASSWORD, password_field(S.SATTA_PASSWORD_PLACEHOLDER))
-        self.satta_token = group.add_row(S.SATTA_TOKEN, text_field(S.SATTA_TOKEN_PLACEHOLDER, read_only=True))
+        self.satta_api_key = group.add_row(S.SATTA_API_KEY, text_field(S.SATTA_API_KEY_PLACEHOLDER, read_only=True))
         self.satta_login_button = group.add_row("", button(S.SATTA_LOGIN, "secondary"))
         self.satta_use_stub = group.add_widget(QCheckBox(S.SATTA_USE_STUB))
-        group.add_widget(label(S.PERSONAL_HINT + ": e-posta, şifre, token", "hint"))
+        group.add_widget(label(S.PERSONAL_HINT + ": " + S.SATTA_PERSONAL_FIELDS, "hint"))
         return group
 
     def _build_logo_column(self):
@@ -118,7 +121,7 @@ class SettingsPage(QWidget):
             self.satta_url.setText(normalize_base_url(s.satta.base_url) or DEFAULT_BASE_URL)
             self.satta_email.setText(s.satta.email)
             self.satta_password.setText(s.satta.password)
-            self.satta_token.setText(s.satta.token)
+            self._api_key = api_key_from_settings(s.satta)
             self.satta_use_stub.setChecked(s.satta.use_stub)
             self.db_server.setText(s.logo_sql.server)
             self.db_name.setText(s.logo_sql.database)
@@ -141,7 +144,7 @@ class SettingsPage(QWidget):
         s.satta.base_url = normalize_base_url(self.satta_url.text()) or DEFAULT_BASE_URL
         s.satta.email = self.satta_email.text().strip()
         s.satta.password = self.satta_password.text()
-        s.satta.token = self.satta_token.text().strip()
+        store_api_key(s.satta, self._api_key)
         s.satta.use_stub = self.satta_use_stub.isChecked()
         s.logo_sql.server = self.db_server.text().strip()
         s.logo_sql.database = self.db_name.text().strip()
@@ -178,19 +181,18 @@ class SettingsPage(QWidget):
         if not self.satta_email.text().strip() or not self.satta_password.text():
             show_warning(self, strings.Common.WARNING_TITLE, S.SATTA_LOGIN_MISSING)
             return
-        refreshing = self.satta_login_button.text() == S.SATTA_REFRESH_TOKEN
         client = SattaHttpClient(self.satta_url.text(), self.satta_email.text(), self.satta_password.text())
         self.satta_login_button.setEnabled(False)
 
-        def done(token):
+        def done(api_key: ApiKey):
             self.satta_login_button.setEnabled(True)
             self.satta_url.setText(client.base_url)
-            self.satta_token.setText(token)
+            self._api_key = api_key
             self._ctx.store.save(self.collect())
             self._ctx.reload()
             self._update_satta_button()
             self.settings_saved.emit()
-            show_info(self, S.SATTA_LOGIN, S.SATTA_REFRESH_OK if refreshing else S.SATTA_LOGIN_OK)
+            show_info(self, S.SATTA_LOGIN, S.SATTA_LOGIN_OK.format(_describe_api_key(api_key)))
 
         def failed(error):
             self.satta_login_button.setEnabled(True)
@@ -201,16 +203,16 @@ class SettingsPage(QWidget):
     def _satta_credentials_changed(self) -> None:
         if self._loading:
             return
-        self.satta_token.clear()
+        self._api_key = ApiKey()  # başka hesap/adres: eski anahtar kullanılmaz
         self._update_satta_button()
 
     def _update_satta_button(self) -> None:
-        token = self.satta_token.text().strip()
-        if not token:
+        self.satta_api_key.setText(_describe_api_key(self._api_key))
+        if not self._api_key.key:
             self.satta_login_button.setText(S.SATTA_LOGIN)
             self.satta_login_button.setVisible(True)
-        elif is_token_expired(token):
-            self.satta_login_button.setText(S.SATTA_REFRESH_TOKEN)
+        elif not self._api_key.is_usable():
+            self.satta_login_button.setText(S.SATTA_RENEW_API_KEY)
             self.satta_login_button.setVisible(True)
         else:
             self.satta_login_button.setVisible(False)
@@ -234,6 +236,19 @@ class SettingsPage(QWidget):
             show_error(self, error, S.LOGO_TEST_ERROR_TITLE)
 
         self._tasks.run(lambda: test_logo(settings), done, failed)
+
+
+def _describe_api_key(api_key: ApiKey) -> str:
+    """Ekranda tam anahtar değil, Satta'daki 'API Anahtarları' sayfasında görünen ön ek gösterilir."""
+    if not api_key.key:
+        return ""
+    prefix = api_key.prefix or api_key.key[:12]
+    expires = api_key.expires
+    if expires is None:
+        return S.SATTA_API_KEY_NO_DATE.format(prefix=prefix)
+    date = expires.astimezone().strftime("%d.%m.%Y %H:%M")
+    template = S.SATTA_API_KEY_VALID if api_key.is_usable() else S.SATTA_API_KEY_RENEW
+    return template.format(prefix=prefix, date=date)
 
 
 def _spin(minimum: int, maximum: int) -> QSpinBox:

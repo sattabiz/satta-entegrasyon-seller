@@ -1,49 +1,54 @@
-"""Satta HTTP istemcisi: oturum (JWT), yeniden giriş ve hata mesajları.
+"""Satta HTTP istemcisi: API anahtarı, yeniden giriş ve hata mesajları.
 
-Buyer entegrasyonundaki (get_invoice.py) giriş ve token mantığının aynısı:
-POST <adres>/api/v1/login.json {"api_user": {"email", "password"}}, token
-"Authorization" başlığında olduğu gibi gönderilir, 401/403'te bir kez yeniden
-giriş yapılır.
+Giriş: POST <adres>/api/v2/login {"email", "password", "name"} -> 201, "api_key".
+Anahtar 30 gün geçerlidir ve her giriş yeni bir anahtar oluşturur (hesap başına
+en fazla 10 aktif anahtar). Bu yüzden:
+- anahtar ayarlarda saklanır, her istekte giriş yapılmaz;
+- anahtar yoksa ya da süresi dolmak üzereyse (api_key.RENEW_BEFORE) yeni alınır;
+- Satta 401 dönerse (anahtar iptal edilmiş vb.) bu istemcinin ömründe yalnızca
+  bir kez yeniden giriş yapılır; anahtar üretimi döngüye girmez.
 
-Satta hata durumunu bazen HTTP 200 ile, gövdedeki "status" alanında döner
-(ör. hatalı girişte {"status": 401, "response_message": "Giriş başarısız."}).
-Bu yüzden durum kodu olarak önce gövdedeki değere bakılır.
+Satta hata durumunu bazen HTTP 200 ile, gövdedeki "status" alanında döner. Bu
+yüzden durum kodu olarak önce gövdedeki değere bakılır.
 
 Hata metinleri errors.py'de kurulur: Satta'nın response_message'ı, katibe öneri
 ve destek için request_id birlikte gösterilir.
 """
-import base64
-import json
 import logging
 import re
-import time
-from typing import Any, Callable, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, Optional
 from urllib.parse import urlsplit
 
 import requests
 
 from app.core.errors import ConfigurationError
 from app.integrations.satta import endpoints
-from app.integrations.satta.errors import SattaApiError, connection_error, hint_for, text_field
+from app.integrations.satta.api_key import ApiKey
+from app.integrations.satta.errors import SUPPORT, SattaApiError, connection_error, hint_for, text_field
 
 log = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 30
-_TOKEN_KEYS = ("jwt", "token", "access_token", "auth_token", "id_token")
-_TOKEN_CONTAINERS = ("data", "result", "response", "session", "user")
 _MESSAGE_KEYS = ("response_message", "message", "error", "error_message", "detail")
-LOGIN_ACTION = "Satta'ya giriş yapılamadı"
-
-
 _API_PATH = re.compile(r"/api(?:[/-].*)?$", re.IGNORECASE)
-_AUTH_FAILED = (401, 403)
+_KEY_REJECTED = 401
+
+LOGIN_ACTION = "Satta'ya giriş yapılamadı"
+_LOGIN_HINTS = {
+    401: "E-posta veya şifre hatalı ya da hesabınız giriş yapamıyor (onaylanmamış, kilitli veya engelli). "
+         "Ayarlar > Satta bölümünde bilgilerinizi kontrol edin. Hatalı denemeler hesabı kilitleyebilir. "
+         "Satta'ya Google ile giriş yapıyorsanız şifreniz yoktur; anahtarı Satta'daki "
+         "'API Anahtarları' sayfasından oluşturmanız gerekir.",
+    422: "Hesabınızda 10 aktif API anahtarı var. Satta'daki 'API Anahtarları' sayfasından "
+         "kullanmadığınız bir anahtarı iptal edip tekrar deneyin.",
+}
 
 
 def normalize_base_url(text: str) -> str:
     """Kullanıcının girdiği adresi "https://alan.adi" biçimine getirir.
 
     "test.satta.biz", "https://test.satta.biz/" ve login linkinin tamamı
-    ("https://test.satta.biz/api/v1/login.json") aynı sonucu verir.
+    ("https://test.satta.biz/api/v2/login") aynı sonucu verir.
     """
     value = (text or "").strip()
     if not value:
@@ -55,70 +60,68 @@ def normalize_base_url(text: str) -> str:
     return "{}://{}{}".format(parts.scheme.lower(), parts.netloc.lower(), path)
 
 
-def is_token_expired(token: str, leeway_seconds: int = 60) -> bool:
-    try:
-        payload_b64 = token.split(".")[1]
-        payload_b64 += "=" * (-len(payload_b64) % 4)
-        payload = json.loads(base64.urlsafe_b64decode(payload_b64).decode("utf-8"))
-        return time.time() >= float(payload["exp"]) - leeway_seconds
-    except Exception:  # noqa: BLE001 - çözülemeyen token süresi dolmuş sayılır
-        return True
-
-
 class SattaHttpClient:
     def __init__(
         self,
         base_url: str,
         email: str,
         password: str,
-        token: str = "",
-        on_token_changed: Optional[Callable[[str], None]] = None,
+        api_key: Optional[ApiKey] = None,
+        on_api_key_changed: Optional[Callable[[ApiKey], None]] = None,
     ):
         self._base_url = normalize_base_url(base_url) or endpoints.DEFAULT_BASE_URL
         self._email = email.strip()
         self._password = password
-        self._token = token.strip()
-        self._on_token_changed = on_token_changed
+        self._api_key = api_key or ApiKey()
+        self._on_api_key_changed = on_api_key_changed
+        self._relogged_after_reject = False
         self._session = requests.Session()
 
     # --- Oturum ---------------------------------------------------------------
-    def login(self) -> str:
+    def login(self) -> ApiKey:
+        """Yeni bir API anahtarı alır ve saklar (on_api_key_changed)."""
         if not self._email or not self._password:
             raise ConfigurationError(
                 "Satta e-posta adresi veya şifresi girilmemiş.\n\n"
                 "Ne yapmalı: Ayarlar > Satta bölümünde e-posta ve şifrenizi girip 'Giriş Yap' ile deneyin."
             )
+        where = "POST " + endpoints.LOGIN
         response = self._send(
             "POST",
             endpoints.LOGIN,
-            json_body={"api_user": {"email": self._email, "password": self._password}},
+            json_body={"email": self._email, "password": self._password, "name": endpoints.API_KEY_NAME},
             authenticated=False,
             action=LOGIN_ACTION,
         )
         if _status(response) >= 400:
-            # Girişte 403 de "hesap bilgisi kabul edilmedi" anlamına gelir.
-            raise _api_error(LOGIN_ACTION, "POST " + endpoints.LOGIN, response, {403: hint_for(401)})
-        token = _extract_token(_safe_json(response))
-        if not token:
+            raise _api_error(LOGIN_ACTION, where, response, _LOGIN_HINTS)
+        payload = _safe_json(response)
+        api_key = ApiKey.from_login_response(payload)
+        if not api_key.key:
             raise SattaApiError(
                 LOGIN_ACTION,
                 _status(response),
-                "Giriş yanıtında oturum anahtarı (token) yok.",
-                text_field(_safe_json(response), "request_id"),
-                "POST " + endpoints.LOGIN,
-                "Satta adresinin doğru olduğunu kontrol edin. " + hint_for(0),
+                "Giriş yanıtında API anahtarı (api_key) yok.",
+                text_field(payload, "request_id"),
+                where,
+                "Ayarlar'daki Satta adresinin doğru olduğunu kontrol edin. " + SUPPORT,
             )
-        self._set_token(token)
-        return token
+        self._set_api_key(api_key)
+        log.info("Satta API anahtarı alındı: %s… (bitiş: %s)", api_key.prefix, api_key.expires_at or "?")
+        return api_key
 
     @property
     def base_url(self) -> str:
         return self._base_url
 
-    def ensure_token(self) -> str:
-        if not self._token or is_token_expired(self._token):
+    @property
+    def api_key(self) -> ApiKey:
+        return self._api_key
+
+    def ensure_api_key(self) -> ApiKey:
+        if not self._api_key.is_usable():
             return self.login()
-        return self._token
+        return self._api_key
 
     # --- İstekler -------------------------------------------------------------
     # action: hata olursa katibe gösterilecek "ne yapılamadı" cümlesi.
@@ -134,9 +137,11 @@ class SattaHttpClient:
 
     def _request(self, method: str, path: str, action: str, hints: Optional[Dict[int, str]], **kwargs) -> Any:
         action = action or "Satta isteği tamamlanamadı"
-        self.ensure_token()
+        self.ensure_api_key()
         response = self._send(method, path, action=action, **kwargs)
-        if _status(response) in _AUTH_FAILED:
+        if _status(response) == _KEY_REJECTED and not self._relogged_after_reject:
+            # Anahtar iptal edilmiş ya da süresi Satta'da dolmuş olabilir: bir kez yenile.
+            self._relogged_after_reject = True
             self.login()
             response = self._send(method, path, action=action, **kwargs)
         if _status(response) >= 400:
@@ -148,7 +153,7 @@ class SattaHttpClient:
     ) -> requests.Response:
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
         if authenticated:
-            headers["Authorization"] = self._token
+            headers[endpoints.AUTH_HEADER] = endpoints.AUTH_VALUE.format(key=self._api_key.key)
         try:
             return self._session.request(
                 method, self._base_url + path, params=params, json=json_body, headers=headers, timeout=TIMEOUT_SECONDS
@@ -156,10 +161,10 @@ class SattaHttpClient:
         except requests.RequestException as exc:
             raise connection_error(action or "Satta isteği tamamlanamadı", self._base_url, exc) from exc
 
-    def _set_token(self, token: str) -> None:
-        self._token = token
-        if self._on_token_changed:
-            self._on_token_changed(token)
+    def _set_api_key(self, api_key: ApiKey) -> None:
+        self._api_key = api_key
+        if self._on_api_key_changed:
+            self._on_api_key_changed(api_key)
 
 
 def _safe_json(response: requests.Response) -> Any:
@@ -182,31 +187,22 @@ def _status(response: requests.Response) -> int:
     return response.status_code
 
 
-def _extract_token(payload: Any) -> str:
-    if not isinstance(payload, dict):
-        return ""
-    containers: List[Dict[str, Any]] = [payload]
-    containers += [payload[key] for key in _TOKEN_CONTAINERS if isinstance(payload.get(key), dict)]
-    for container in containers:
-        for key in _TOKEN_KEYS:
-            value = str(container.get(key) or "").strip()
-            if value:
-                return value
-    return ""
-
-
 def _api_error(
     action: str, where: str, response: requests.Response, hints: Optional[Dict[int, str]] = None
 ) -> SattaApiError:
     status = _status(response)
     payload = _safe_json(response)
+    hint = hint_for(status, hints)
+    retry_after = (response.headers.get("Retry-After") or "").strip()
+    if status == 429 and retry_after.isdigit():
+        hint = "Satta'ya kısa sürede çok fazla istek gitti. {} saniye bekleyip tekrar deneyin.".format(retry_after)
     return SattaApiError(
         action,
         status,
         _satta_message(response, payload),
         text_field(payload, "request_id"),
         where,
-        hint_for(status, hints),
+        hint,
     )
 
 

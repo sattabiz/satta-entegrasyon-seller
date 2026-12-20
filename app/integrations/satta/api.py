@@ -9,6 +9,7 @@ from app.config.schema import SattaSettings
 from app.core.errors import ConfigurationError
 from app.domain.models import Order, ProductUpsert
 from app.integrations.satta import endpoints, mappers
+from app.integrations.satta.api_key import ApiKey
 from app.integrations.satta.errors import SUPPORT
 from app.integrations.satta.http_client import SattaHttpClient
 
@@ -102,12 +103,28 @@ def _require(path: Optional[str], issue: str) -> str:
     return path
 
 
-def create_satta_api(settings: SattaSettings, on_token_changed: Optional[Callable[[str], None]] = None) -> SattaSellerApi:
+def create_satta_api(
+    settings: SattaSettings, on_api_key_changed: Optional[Callable[[ApiKey], None]] = None
+) -> SattaSellerApi:
     if settings.use_stub:
         from app.integrations.satta.stub_api import StubSattaSellerApi
 
         return StubSattaSellerApi()
     client = SattaHttpClient(
-        settings.base_url, settings.email, settings.password, settings.token, on_token_changed=on_token_changed
+        settings.base_url,
+        settings.email,
+        settings.password,
+        api_key_from_settings(settings),
+        on_api_key_changed=on_api_key_changed,
     )
     return HttpSattaSellerApi(client)
+
+
+def api_key_from_settings(settings: SattaSettings) -> ApiKey:
+    return ApiKey(settings.api_key, settings.api_key_prefix, settings.api_key_expires_at)
+
+
+def store_api_key(settings: SattaSettings, api_key: ApiKey) -> None:
+    settings.api_key = api_key.key
+    settings.api_key_prefix = api_key.prefix
+    settings.api_key_expires_at = api_key.expires_at
