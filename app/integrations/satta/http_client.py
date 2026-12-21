@@ -16,7 +16,7 @@ ve destek için request_id birlikte gösterilir.
 """
 import logging
 import re
-from typing import Any, Callable, Dict, Iterable, Optional
+from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 from urllib.parse import urlsplit
 
 import requests
@@ -135,7 +135,25 @@ class SattaHttpClient:
     def put(self, path: str, body: Dict[str, Any], action: str = "", hints=None) -> Any:
         return self._request("PUT", path, action, hints, json_body=body)
 
-    def _request(self, method: str, path: str, action: str, hints: Optional[Dict[int, str]], **kwargs) -> Any:
+    def patch(self, path: str, body: Dict[str, Any], action: str = "", hints=None) -> Any:
+        return self._request("PATCH", path, action, hints, json_body=body)
+
+    def post_allowing(
+        self, path: str, body: Dict[str, Any], allowed: Iterable[int], action: str = "", hints=None
+    ) -> Tuple[int, Any]:
+        """POST; allowed içindeki hata durumları (ör. 409) hata sayılmaz. (durum, gövde) döner."""
+        return self._request("POST", path, action, hints, allowed=tuple(allowed), with_status=True, json_body=body)
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        action: str,
+        hints: Optional[Dict[int, str]],
+        allowed: Tuple[int, ...] = (),
+        with_status: bool = False,
+        **kwargs
+    ) -> Any:
         action = action or "Satta isteği tamamlanamadı"
         self.ensure_api_key()
         response = self._send(method, path, action=action, **kwargs)
@@ -144,9 +162,10 @@ class SattaHttpClient:
             self._relogged_after_reject = True
             self.login()
             response = self._send(method, path, action=action, **kwargs)
-        if _status(response) >= 400:
+        status = _status(response)
+        if status >= 400 and status not in allowed:
             raise _api_error(action, "{} {}".format(method, path), response, hints)
-        return _safe_json(response)
+        return (status, _safe_json(response)) if with_status else _safe_json(response)
 
     def _send(
         self, method, path, params=None, json_body=None, authenticated=True, action: str = ""

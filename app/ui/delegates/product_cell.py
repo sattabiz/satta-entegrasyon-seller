@@ -1,10 +1,17 @@
-"""Kalem tablosundaki Ürün hücresi: KPT metni italik + "eşleşmedi" rozeti."""
+"""Kalem tablosundaki Ürün hücresi.
+
+- Eşleşmemiş kalem: müşterinin yazdığı metin italik + "eşleşmedi" rozeti.
+- Katalogdan ürün seçilmiş ama Satta'ya gönderilmemiş: seçilen ürün + "Satta'ya gönderilmedi" rozeti.
+- Satırın eşleşme rengi varsa zemin o renktedir (bkz. PairTintDelegate).
+"""
 from app.core.qt import QColor, QFont, QStyledItemDelegate, Qt
 from app.domain.models import OrderLine
 from app.ui import strings
 from app.ui.delegates.painting import paint_badge, paint_row_background, text_width
-from app.ui.models.roles import OBJECT_ROLE
+from app.ui.models.roles import OBJECT_ROLE, PAIR_COLOR_ROLE
 from app.ui.theme import TOKENS
+
+BADGE_SPACE = 150
 
 
 class ProductCellDelegate(QStyledItemDelegate):
@@ -13,18 +20,22 @@ class ProductCellDelegate(QStyledItemDelegate):
         if line is None:
             return super().paint(painter, option, index)
 
-        paint_row_background(painter, option)
+        paint_row_background(painter, option, index.data(PAIR_COLOR_ROLE))
         rect = option.rect.adjusted(TOKENS.space.sm, 0, -TOKENS.space.sm, 0)
+        unmatched = line.needs_match and not line.is_planned
         font = QFont(option.font)
-        font.setItalic(line.needs_match)
+        font.setItalic(unmatched)
 
         painter.save()
         painter.setFont(font)
         painter.setPen(QColor(TOKENS.color.text))
-        text = painter.fontMetrics().elidedText(line.display_product, Qt.ElideRight, rect.width() - 90)
+        reserve = BADGE_SPACE if (unmatched or line.is_planned) else 0
+        text = painter.fontMetrics().elidedText(line.display_product, Qt.ElideRight, rect.width() - reserve)
         painter.drawText(rect, Qt.AlignVCenter | Qt.AlignLeft, text)
         painter.restore()
 
-        if line.needs_match:
-            left = rect.left() + text_width(font, text) + TOKENS.space.md
+        left = rect.left() + text_width(font, text) + TOKENS.space.md
+        if line.is_planned:
+            paint_badge(painter, left, rect.center().y(), strings.Lines.PLANNED_BADGE, "warning", option.font)
+        elif unmatched:
             paint_badge(painter, left, rect.center().y(), strings.Lines.UNMATCHED_BADGE, "danger", option.font)

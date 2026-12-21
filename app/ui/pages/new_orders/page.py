@@ -1,17 +1,22 @@
 """Yeni Siparişler sayfası: panelleri bağlar, akışı yönetir.
 
-Soldan sağa çalışılır: sipariş seç -> kalem seç -> katalogdan ürün seç.
+Soldan sağa çalışılır: sipariş seç -> kalem seç -> katalogda ürüne tıkla (kalem
+ve ürün aynı renge boyanır, sıradaki kaleme geçilir) -> "Seçili Kalem(ler)i
+Eşleştir" ile eşleşmeler toplu olarak Satta'ya gönderilir -> Logo'ya Gönder açılır.
 Uzak çağrılar (Satta, Logo SQL, LogoBridge) TaskRunner ile arka planda çalışır.
 """
-from typing import Optional
+from typing import Dict, List, Optional
 
 from app.core.qt import QSplitter, Qt, QWidget, Signal
 from app.core.tasks import TaskRunner
-from app.domain.models import CatalogItem, Order
+from app.domain.models import CatalogItem, Order, OrderLine
 from app.domain.reference_no import build_reference_no
+from app.services import order_service as steps
 from app.services.context import AppContext
 from app.ui import strings
-from app.ui.components import ask, confirm, show_error, show_info, show_warning, vbox
+from app.ui.components import StepsDialog, ask, confirm, show_error, show_info, show_warning, vbox
+from app.ui.components.dialogs import error_text
+from app.ui.components.steps_dialog import DONE, FAILED, RUNNING
 from app.ui.pages.new_orders.catalogue_panel import CataloguePanel
 from app.ui.pages.new_orders.lines_panel import LinesPanel
 from app.ui.pages.new_orders.orders_panel import OrdersPanel
@@ -27,6 +32,7 @@ class NewOrdersPage(QWidget):
         self._ctx = context
         self._tasks = tasks
         self._customers_loaded = False
+        self._matching = False
 
         self.orders_panel = OrdersPanel()
         self.lines_panel = LinesPanel(
@@ -46,14 +52,16 @@ class NewOrdersPage(QWidget):
         main.setStretchFactor(0, 1)
         vbox(self, margin=TOKENS.space.md).addWidget(main)
 
-        self.orders_panel.refresh_requested.connect(self.refresh)
+        self.orders_panel.refresh_requested.connect(self._refresh_requested)
         self.orders_panel.order_selected.connect(self._order_selected)
         self.lines_panel.send_requested.connect(self._send)
+        self.lines_panel.line_selected.connect(lambda _line: self._update_pairing())
         self.lines_panel.lines_edited.connect(lambda order: self.orders_panel.refresh_order(order.id))
         self.catalogue.customer_changed.connect(self._load_past_items)
         self.catalogue.all_products_needed.connect(self._load_all_products)
-        self.catalogue.refresh_requested.connect(self._refresh_catalogue)
-        self.catalogue.match_requested.connect(self._match)
+        self.catalogue.item_picked.connect(self._match)
+        self.catalogue.match_requested.connect(self._send_matches)
+        self.catalogue.clear_requested.connect(self._clear_matches)
 
     # --- Siparişler -------------------------------------------------------------
     def refresh(self) -> None:
@@ -67,6 +75,16 @@ class NewOrdersPage(QWidget):
         self._tasks.run(work, self._orders_loaded, self._orders_failed)
         if not self._customers_loaded:
             self._load_customers()
+
+    def _refresh_requested(self) -> None:
+        """Yenile: siparişlerle birlikte Logo kataloğu da yeniden okunur (Logo'da açılan yeni ürünler)."""
+        self._ctx.catalog.invalidate()
+        self._customers_loaded = False
+        had_all = self.catalogue.has_all_items()
+        self.catalogue.set_all_items([])
+        self.refresh()
+        if had_all:
+            self._load_all_products()
 
     def reload_after_settings(self) -> None:
         self._customers_loaded = False
@@ -88,15 +106,41 @@ class NewOrdersPage(QWidget):
 
     def _order_selected(self, order: Optional[Order]) -> None:
         self.lines_panel.set_order(order)
-        self.catalogue.preset_customer(order.client_erp_id if order else None)
+        self._preset_customer(order)
+
+    def _preset_customer(self, order: Optional[Order]) -> None:
+        """Siparişin cari koduyla (Satta customer.erp_id) Logo carisini bulur ve Geçmiş ürünler'de seçer."""
+        S = strings.Catalogue
+        if order is None:
+            self.catalogue.preset_customer(None)
+            return
+        code = order.customer_code
+        if not code:
+            self.catalogue.preset_customer(None, S.CUSTOMER_NO_CODE)
+            return
+        self.catalogue.preset_customer(None, S.CUSTOMER_SEARCHING.format(code))
+
+        def found(customer):
+            current = self.orders_panel.selected_order()
+            if current is None or current.id != order.id:
+                return                      # katip bu arada başka siparişe geçti
+            if customer is None:
+                self.catalogue.preset_customer(None, S.CUSTOMER_NOT_FOUND.format(code))
+            else:
+                self.catalogue.preset_customer(customer)
+
+        def failed(error):
+            self.catalogue.set_customer_hint("")
+            show_error(self, error)
+
+        self._tasks.run(lambda: self._ctx.catalog.customer_by_code(code), found, failed)
 
     # --- Katalog ------------------------------------------------------------------
     def _load_customers(self) -> None:
         def loaded(customers):
             self._customers_loaded = True
             self.catalogue.set_customers(customers)
-            order = self.orders_panel.selected_order()
-            self.catalogue.preset_customer(order.client_erp_id if order else None)
+            self._preset_customer(self.orders_panel.selected_order())
 
         self._tasks.run(self._ctx.catalog.customers, loaded, lambda error: show_error(self, error))
 
@@ -108,6 +152,8 @@ class NewOrdersPage(QWidget):
         def loaded(items):
             if self.catalogue.current_customer_ref() == customer_ref:
                 self.catalogue.set_past_items(items)
+                if not items:
+                    self.catalogue.set_customer_hint(strings.Catalogue.CUSTOMER_NO_HISTORY)
 
         self._tasks.run(lambda: self._ctx.catalog.past_items(customer_ref), loaded, lambda e: show_error(self, e))
 
@@ -120,48 +166,117 @@ class NewOrdersPage(QWidget):
 
         self._tasks.run(self._ctx.catalog.all_products, loaded, lambda e: show_error(self, e))
 
-    def _refresh_catalogue(self) -> None:
-        had_all = self.catalogue.has_all_items()
-        self._ctx.catalog.invalidate()
-        self._customers_loaded = False
-        self._load_customers()
-        if had_all:
-            self._load_all_products()
-
     # --- Eşleştirme -------------------------------------------------------------
     def _match(self, item: Optional[CatalogItem]) -> None:
+        """Katalogda tıklanan ürünü seçili kaleme eşler; Satta'ya henüz gitmez (_send_matches).
+
+        Kalem seçili değilse ya da kalem Satta'da zaten eşleşmişse tıklama yalnızca ürünü seçer.
+        """
         M = strings.Match
         order, line = self.lines_panel.model.order, self.lines_panel.selected_line()
-        if order is None or line is None:
-            show_warning(self, M.NO_LINE_TITLE, M.NO_LINE_TEXT)
+        if order is None or line is None or item is None or order.is_sent or self._matching:
             return
-        if item is None:
-            show_warning(self, M.NO_PRODUCT_TITLE, M.NO_PRODUCT_TEXT)
+        if line.is_matched and not line.is_planned:
             return
         try:
-            self._ctx.orders.validate_match(order, line)
+            warning = self._ctx.orders.plan_match(order, line, item)
         except Exception as error:  # noqa: BLE001
             show_error(self, error, M.NOT_ALLOWED_TITLE)
             return
+        self.lines_panel.refresh_line(line.id)
+        self.orders_panel.refresh_order(order.id)
+        self.status_message.emit(M.PLANNED.format(line.position, item.name))
+        if warning:
+            show_warning(self, M.UNIT_TITLE, warning)
+        self._select_next_unmatched(order, line)
+        self._update_pairing()
 
-        self.catalogue.set_match_enabled(False)
-        self.status_message.emit(M.MATCHING.format(line.position))
+    def _select_next_unmatched(self, order: Order, after: OrderLine) -> None:
+        """Sıradaki eşleşmemiş kaleme geçer; o kalem kendi rengini alır."""
+        waiting = [line for line in order.lines if line.needs_match and not line.is_planned]
+        following = [line for line in waiting if line.position > after.position] or waiting
+        if following:
+            self.lines_panel.select_line(following[0].id)
 
-        def matched(product_id):
-            warning = self._ctx.orders.apply_match(line, item, product_id)
-            self.lines_panel.refresh_line(line.id)
-            self.orders_panel.refresh_order(order.id)
-            self.catalogue.set_match_enabled(True)
-            self.status_message.emit(M.DONE.format(line.position, item.name))
-            if warning:
-                show_warning(self, M.UNIT_TITLE, warning)
+    def _clear_matches(self) -> None:
+        order = self.lines_panel.model.order
+        if order is None:
+            return
+        count = self._ctx.orders.clear_plans(order)
+        self.lines_panel.refresh_all()
+        self.orders_panel.refresh_order(order.id)
+        self.status_message.emit(strings.Match.CLEARED.format(count))
+        self._update_pairing()
+
+    def _update_pairing(self) -> None:
+        """Katalogdaki renkleri alttaki tabloya uydurur: seçili kalem ve bekleyen eşleşmeler."""
+        order, line = self.lines_panel.model.order, self.lines_panel.selected_line()
+        active = line.position if line is not None and self.lines_panel.model.pair_color(line) else None
+        planned: Dict[str, List[int]] = {}
+        for planned_line in order.planned_lines if order else []:
+            planned.setdefault(planned_line.planned_item.code, []).append(planned_line.position)
+        self.catalogue.set_pairing(active, planned)
+        self.catalogue.set_match_state(len(order.planned_lines) if order else 0, self._matching)
+
+    def _send_matches(self) -> None:
+        """Bekleyen eşleşmeleri ilerleme penceresiyle Satta'ya gönderir."""
+        T = strings.MatchSend
+        order = self.lines_panel.model.order
+        snapshot = self._ctx.orders.planned_snapshot(order) if order else []
+        if not snapshot:
+            show_warning(self, strings.Match.NOTHING_TITLE, strings.Match.NOTHING_TEXT)
+            return
+        dialog = StepsDialog(T.TITLE, self)
+        dialog.add_step(steps.STEP_PREPARED, T.STEP_PREPARE)
+        dialog.add_step(steps.STEP_SENDING, T.STEP_SEND)
+        for line in order.planned_lines:
+            dialog.add_step(line.id, T.ROW.format(line.position, line.planned_item.name, line.planned_item.code), indent=True)
+        dialog.set_state(steps.STEP_PREPARED, RUNNING)
+        self._matching = True
+        self.lines_panel.set_busy(True)
+        self._update_pairing()
+        dialog.open()
+
+        def progress(event):
+            step, line_id, error = event
+            if step == steps.STEP_PREPARED:
+                dialog.set_state(steps.STEP_PREPARED, DONE)
+                dialog.set_state(steps.STEP_SENDING, RUNNING)
+            elif step == steps.STEP_SENDING:
+                dialog.set_state(line_id, RUNNING)
+            elif step == steps.STEP_DONE:
+                dialog.set_state(line_id, DONE)
+            elif step == steps.STEP_FAILED:
+                dialog.set_state(line_id, FAILED, error)
+
+        def finished(results):
+            self._ctx.orders.apply_match_results(order, results)
+            failed_count = sum(1 for result in results if not result.ok)
+            dialog.set_state(steps.STEP_SENDING, FAILED if failed_count else DONE)
+            if failed_count:
+                dialog.finish(False, T.PARTIAL.format(failed_count), T.CLOSE)
+            else:
+                dialog.finish(True, T.DONE, T.CLOSE)
+            self._after_matches_sent(order)
+            self.status_message.emit(T.STATUS_DONE.format(len(results) - failed_count))
 
         def failed(error):
-            self.catalogue.set_match_enabled(True)
-            self.status_message.emit("")
-            show_error(self, error)
+            for key in (steps.STEP_PREPARED, steps.STEP_SENDING):
+                if dialog.state(key) == RUNNING:
+                    dialog.set_state(key, FAILED, error_text(error))
+            dialog.finish(False, T.FAILED, T.CLOSE)
+            self._after_matches_sent(order)
 
-        self._tasks.run(lambda: self._ctx.orders.request_match(order, line, item), matched, failed)
+        self._tasks.run(
+            lambda report: self._ctx.orders.send_matches(snapshot, report), finished, failed, on_progress=progress
+        )
+
+    def _after_matches_sent(self, order: Order) -> None:
+        self._matching = False
+        self.lines_panel.set_busy(False)
+        self.lines_panel.refresh_all()
+        self.orders_panel.refresh_order(order.id)
+        self._update_pairing()
 
     # --- Logo'ya Gönder ---------------------------------------------------------
     def _send(self, order: Order) -> None:

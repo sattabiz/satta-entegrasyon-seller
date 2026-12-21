@@ -55,6 +55,10 @@ QLabel[role="section"] {{ font-weight: bold; }}
 QLabel[role="muted"] {{ color: {c.text_muted}; }}
 QLabel[role="hint"] {{ color: {c.text_secondary}; font-size: {f.size_sm}px; }}
 QLabel[role="success"] {{ color: {c.success}; font-weight: bold; }}
+QLabel[role="step-waiting"] {{ color: {c.text_muted}; font-weight: bold; }}
+QLabel[role="step-running"] {{ color: {c.primary}; font-weight: bold; font-size: {f.size_lg}px; }}
+QLabel[role="step-done"] {{ color: {c.success}; font-weight: bold; }}
+QLabel[role="step-failed"] {{ color: {c.danger}; font-weight: bold; }}
 QLabel[role="badge-danger"] {{
     color: {c.danger}; background: {c.danger_soft};
     border-radius: {r.pill}px; padding: 1px {s.sm}px; font-size: {f.size_sm}px;

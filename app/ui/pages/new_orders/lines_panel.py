@@ -1,4 +1,8 @@
-"""Sol alt: seçili siparişin kalemleri, başlık şeridi ve Logo'ya Gönder."""
+"""Sol alt: seçili siparişin kalemleri, başlık şeridi ve Logo'ya Gönder.
+
+Logo'ya Gönder yalnızca her kalem Satta'da eşleşmiş ya da stok ise açıktır;
+kapalıyken nedeni ipucunda yazar.
+"""
 from typing import Callable, Optional
 
 from app.core.qt import QAbstractItemView, QFrame, QTableView, Signal
@@ -6,6 +10,7 @@ from app.domain.models import Order, OrderLine
 from app.domain.reference_no import build_reference_no
 from app.ui import strings
 from app.ui.components import HeaderStrip, badge, button, configure_table, label, vbox
+from app.ui.delegates.pair_tint import PairTintDelegate
 from app.ui.delegates.product_cell import ProductCellDelegate
 from app.ui.models.lines_model import LinesTableModel
 from app.ui.models.roles import OBJECT_ROLE
@@ -44,6 +49,7 @@ class LinesPanel(QFrame):
         body = vbox(margin=TOKENS.space.md)
         self.model = LinesTableModel(on_stock, on_red_no, self)
         self.table = configure_table(QTableView(), self.model, stretch_column=1, column_widths=COLUMN_WIDTHS)
+        self.table.setItemDelegate(PairTintDelegate(self.table))
         self.table.setItemDelegateForColumn(LinesTableModel.COL_PRODUCT, ProductCellDelegate(self.table))
         self.table.setEditTriggers(
             QAbstractItemView.DoubleClicked | QAbstractItemView.EditKeyPressed | QAbstractItemView.AnyKeyPressed
@@ -53,8 +59,9 @@ class LinesPanel(QFrame):
         body.addWidget(self.reference_preview)
         layout.addLayout(body)
 
+        self._busy = False
         self.send_button.clicked.connect(self._request_send)
-        self.table.selectionModel().currentRowChanged.connect(lambda current, _p: self.line_selected.emit(self.selected_line()))
+        self.table.selectionModel().currentRowChanged.connect(lambda current, _p: self._line_changed())
         self.model.dataChanged.connect(lambda *_: self._after_edit())
         self.set_order(None)
 
@@ -67,20 +74,46 @@ class LinesPanel(QFrame):
         self.sent_badge.setVisible(bool(order and order.is_sent))
         if order and order.is_sent:
             self.sent_badge.setText(S.SENT_BADGE.format(order.logo_order_no))
-        # Brief: buton aktif kalır, kontroller tıklanınca mesajla anlatılır.
-        self.send_button.setEnabled(order is not None)
         self._update_reference_preview()
+        self.update_actions()
         self.line_selected.emit(None)
 
     def selected_line(self) -> Optional[OrderLine]:
         index = self.table.currentIndex()
         return index.data(OBJECT_ROLE) if index.isValid() else None
 
+    def select_line(self, line_id: int) -> None:
+        lines = self.model.order.lines if self.model.order else []
+        row = next((row for row, line in enumerate(lines) if line.id == line_id), -1)
+        if row >= 0:
+            self.table.setCurrentIndex(self.model.index(row, 0))
+
     def refresh_line(self, line_id: int) -> None:
         self.model.refresh_line(line_id)
+        self.update_actions()
+
+    def refresh_all(self) -> None:
+        order = self.model.order
+        for line in order.lines if order else []:
+            self.model.refresh_line(line.id)
+        self._update_reference_preview()
+        self.update_actions()
 
     def set_busy(self, busy: bool) -> None:
-        self.send_button.setEnabled(not busy and self.model.order is not None)
+        self._busy = busy
+        self.update_actions()
+
+    def update_actions(self) -> None:
+        order = self.model.order
+        ready = bool(order and order.ready_for_logo)
+        self.send_button.setEnabled(ready and not self._busy)
+        self.send_button.setToolTip("" if ready or order is None else _send_blocked_reason(order))
+
+    def _line_changed(self) -> None:
+        line = self.selected_line()
+        self.model.set_current_line(line.id if line else None)
+        self.update_actions()
+        self.line_selected.emit(line)
 
     def _request_send(self) -> None:
         self.table.setFocus()  # açık kırmızı no düzenlemesini kaydeder
@@ -89,6 +122,7 @@ class LinesPanel(QFrame):
 
     def _after_edit(self) -> None:
         self._update_reference_preview()
+        self.update_actions()
         if self.model.order is not None:
             self.lines_edited.emit(self.model.order)
 
@@ -96,3 +130,11 @@ class LinesPanel(QFrame):
         order = self.model.order
         reference = build_reference_no(line.red_no for line in order.logo_lines) if order else ""
         self.reference_preview.setText(S.REFERENCE_PREVIEW.format(reference) if reference else "")
+
+
+def _send_blocked_reason(order: Order) -> str:
+    if order.is_sent:
+        return S.SEND_DISABLED_SENT
+    if order.planned_lines:
+        return S.SEND_DISABLED_PLANNED
+    return S.SEND_DISABLED_UNMATCHED

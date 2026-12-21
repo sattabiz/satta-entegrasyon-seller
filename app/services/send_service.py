@@ -2,7 +2,7 @@
 
 Sıra (mükerrer siparişi önlemek için):
 1. Satta'dan sipariş taze okunur; başka katip göndermişse durulur.
-2. Müşterinin Logo cari kodu CLCARD.LOGICALREF'ten okunur.
+2. Müşterinin Logo carisi, Satta'daki cari koduyla (customer.erp_id) Logo'da doğrulanır.
 3. LogoBridge ile satış siparişi oluşturulur (yalnızca tip 1 kalemler).
 4. Sonuç önce bellekteki "bekleyen yazmalar" listesine, sonra Satta'ya yazılır;
    Satta'ya yazılınca bekleyen kayıt silinir.
@@ -60,10 +60,11 @@ class SendService:
         if not check.can_send:
             raise AppError("\n\n".join(check.errors))
 
-        customer = self._catalog.customer(order.client_erp_id)
-        if customer is None or not customer.code:
+        customer = self._catalog.customer_by_code(order.customer_code)
+        if customer is None:
             raise AppError(
-                "Müşterinin Logo carisi bulunamadı (CLCARD.LOGICALREF = {}).".format(order.client_erp_id)
+                "Müşterinin Logo carisi bulunamadı: Satta'daki cari kodu '{}' Logo'da yok. "
+                "Kodu Satta'da ya da Logo'da düzeltin.".format(order.customer_code)
             )
 
         red_numbers = {line.id: line.red_no for line in order.logo_lines if line.red_no}

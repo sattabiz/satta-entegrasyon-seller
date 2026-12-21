@@ -35,6 +35,21 @@ class Colors:
 
 
 @dataclass(frozen=True)
+class MatchColors:
+    """Kalem–ürün eşleşme renkleri: (koyu, açık). Kalem sırasına göre dönerek kullanılır;
+    kalem satırı ve sağdaki ürün aynı rengi alır."""
+
+    pairs: tuple = (
+        ("#1f6feb", "#dce9fd"),   # mavi
+        ("#2e7d32", "#dcefdd"),   # yeşil
+        ("#c25e00", "#fde7d2"),   # turuncu
+        ("#7b3fbf", "#ece1f8"),   # mor
+        ("#00838f", "#d5eff1"),   # camgöbeği
+        ("#c2185b", "#f9dde8"),   # pembe
+    )
+
+
+@dataclass(frozen=True)
 class Spacing:
     xs: int = 4
     sm: int = 8
@@ -71,6 +86,7 @@ class Metrics:
 @dataclass(frozen=True)
 class Tokens:
     color: Colors = Colors()
+    match: MatchColors = MatchColors()
     space: Spacing = Spacing()
     radius: Radius = Radius()
     font: Typography = Typography()

@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 class _Signals(QObject):
     succeeded = Signal(object)
     failed = Signal(object)
+    progress = Signal(object)
 
 
 class _Job(QRunnable):
@@ -37,7 +38,11 @@ class _Job(QRunnable):
 
 
 class TaskRunner(QObject):
-    """run(fn, on_success, on_error): fn arka planda, callback'ler arayüz thread'inde."""
+    """run(fn, on_success, on_error): fn arka planda, callback'ler arayüz thread'inde.
+
+    on_progress verilirse fn tek argümanla çağrılır: report(değer). report arka
+    plandan çağrılır, on_progress(değer) arayüz thread'inde çalışır.
+    """
 
     def __init__(self, parent: Optional[QObject] = None):
         super().__init__(parent)
@@ -49,9 +54,14 @@ class TaskRunner(QObject):
         fn: Callable[[], Any],
         on_success: Optional[Callable[[Any], None]] = None,
         on_error: Optional[Callable[[Exception], None]] = None,
+        on_progress: Optional[Callable[[Any], None]] = None,
     ) -> None:
         signals = _Signals()
         self._alive.add(signals)
+        if on_progress is not None:
+            signals.progress.connect(on_progress)
+            job_fn = fn
+            fn = lambda: job_fn(signals.progress.emit)  # noqa: E731
 
         def finish(handler, value):
             self._alive.discard(signals)

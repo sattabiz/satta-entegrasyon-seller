@@ -1,7 +1,8 @@
 """Logo'ya erişim olmadan ekranı denemek için demo katalog ve demo bridge.
 
-Ayarlardaki "Logo demo verisi" kutusuyla açılır. Müşteri referansları Satta
-stub'ındaki client_erp_id değerleriyle (1001, 1002) uyumludur.
+Ayarlardaki "Logo demo verisi" kutusuyla açılır. Cari kodları Satta stub'ındaki
+customer.erp_id değerleriyle (120.01.001, 120.01.002, 120.01.003) uyumludur;
+120.01.003'ün geçmiş siparişi yoktur.
 """
 import itertools
 from datetime import date
@@ -10,6 +11,7 @@ from typing import List, Optional
 from app.domain.models import CatalogItem, Customer, LogoOrderResult
 
 _CUSTOMERS = [Customer(1001, "120.01.001", "Müşteri A"), Customer(1002, "120.01.002", "Müşteri B")]
+_OTHER_CUSTOMERS = [Customer(1003, "120.01.003", "Müşteri C")]  # siparişi olmayan cari
 
 _ITEMS = [
     CatalogItem(1, "150.40.60", "Mavi poşet 40x60 baskılı", "ADET", 20.0, "SS-0912", date(2026, 10, 14), "308901", 1001, "Müşteri A"),
@@ -31,8 +33,8 @@ class DemoCatalogRepository:
     def ordering_customers(self) -> List[Customer]:
         return list(_CUSTOMERS)
 
-    def customer(self, customer_ref: int) -> Optional[Customer]:
-        return next((c for c in _CUSTOMERS if c.ref == customer_ref), None)
+    def customer_by_code(self, code: str) -> Optional[Customer]:
+        return next((c for c in _CUSTOMERS + _OTHER_CUSTOMERS if c.code == code), None)
 
     def order_fiche_no(self, logical_ref: int) -> str:
         return ""

@@ -9,6 +9,26 @@ from typing import Dict, List, Optional
 
 
 @dataclass
+class CatalogItem:
+    """Katalogdaki bir Logo ürünü ve (varsa) son siparişi."""
+
+    item_ref: int                                 # ITEMS.LOGICALREF (sadece ekranda; Satta'ya CODE gider)
+    code: str                                     # ITEMS.CODE
+    name: str
+    unit: str = ""
+    vat_rate: Optional[float] = None
+    last_order_no: str = ""                       # ORFICHE.FICHENO
+    last_order_date: Optional[date] = None
+    last_red_no: str = ""                         # ORFICHE'deki Reference No alanı
+    last_customer_ref: Optional[int] = None
+    last_customer_name: str = ""
+
+    @property
+    def search_text(self) -> str:
+        return "{} {}".format(self.name, self.code).casefold()
+
+
+@dataclass
 class OrderLine:
     """Satta sipariş kalemi (products_proposals)."""
 
@@ -19,6 +39,7 @@ class OrderLine:
     unit: str                                     # Satta'da girilen birim
     description: str = ""
     category_id: Optional[int] = None
+    category_name: str = ""                       # Satta kategorisi (product.category_name)
     tax_rate: Optional[float] = None
     seller_company_product_id: Optional[int] = None
     erp_id: str = ""                              # eşleşen ürünün Logo malzeme kodu (ITEMS.CODE)
@@ -27,10 +48,17 @@ class OrderLine:
     product_is_stock: bool = False                # company_product.stock_item
     stock_ticked: bool = False                    # katip KPT satırını elle "Stok" işaretledi
     red_no: str = ""
+    # Katibin katalogdan seçtiği ürün; "Eşleşmeleri Satta'ya Gönder" ile Satta'ya
+    # yazılana kadar yalnızca uygulamada durur.
+    planned_item: Optional[CatalogItem] = None
 
     @property
     def is_matched(self) -> bool:
         return self.seller_company_product_id is not None
+
+    @property
+    def is_planned(self) -> bool:
+        return self.planned_item is not None
 
     @property
     def is_stock(self) -> bool:
@@ -52,6 +80,8 @@ class OrderLine:
 
     @property
     def display_product(self) -> str:
+        if self.planned_item is not None:
+            return "{} · {}".format(self.planned_item.name, self.planned_item.code)
         if self.is_matched and self.product_name:
             return "{} · {}".format(self.product_name, self.erp_id) if self.erp_id else self.product_name
         return self.name
@@ -63,7 +93,7 @@ class Order:
     order_no: str
     customer_name: str
     order_date: Optional[date]
-    client_erp_id: Optional[int] = None           # CLCARD.LOGICALREF (katiplerin Logo veritabanı)
+    customer_code: str = ""                       # müşterinin Logo cari kodu (CLCARD.CODE), Satta customer.erp_id
     logo_order_no: str = ""                       # boşsa "Logo'ya gönderilmedi"
     lines: List[OrderLine] = field(default_factory=list)
 
@@ -83,28 +113,17 @@ class Order:
     def logo_lines(self) -> List[OrderLine]:
         return [line for line in self.lines if line.goes_to_logo]
 
-    def line_by_id(self, line_id: int) -> Optional[OrderLine]:
-        return next((line for line in self.lines if line.id == line_id), None)
-
-
-@dataclass
-class CatalogItem:
-    """Katalogdaki bir Logo ürünü ve (varsa) son siparişi."""
-
-    item_ref: int                                 # ITEMS.LOGICALREF (sadece ekranda; Satta'ya CODE gider)
-    code: str                                     # ITEMS.CODE
-    name: str
-    unit: str = ""
-    vat_rate: Optional[float] = None
-    last_order_no: str = ""                       # ORFICHE.FICHENO
-    last_order_date: Optional[date] = None
-    last_red_no: str = ""                         # ORFICHE'deki Reference No alanı
-    last_customer_ref: Optional[int] = None
-    last_customer_name: str = ""
+    @property
+    def planned_lines(self) -> List[OrderLine]:
+        return [line for line in self.lines if line.is_planned]
 
     @property
-    def search_text(self) -> str:
-        return "{} {}".format(self.name, self.code).casefold()
+    def ready_for_logo(self) -> bool:
+        """Logo'ya Gönder açılır mı: her kalem Satta'da eşleşmiş ya da stok, bekleyen eşleşme yok."""
+        return not self.is_sent and self.unmatched_count == 0 and not self.planned_lines
+
+    def line_by_id(self, line_id: int) -> Optional[OrderLine]:
+        return next((line for line in self.lines if line.id == line_id), None)
 
 
 @dataclass
@@ -115,15 +134,30 @@ class Customer:
 
 
 @dataclass
-class ProductUpsert:
-    """Satta find-or-create isteği."""
+class SellProduct:
+    """Satta'da oluşturulacak satış ürünü (POST /api/v2/sell_company_products).
+
+    erp_id, ad, birim ve KDV katibin eşleştirdiği Logo ürününden; kategori Satta kaleminden.
+    """
 
     erp_id: str
     product_name: str
     unit: str
-    category_id: Optional[int]
+    category_text: str
     tax_rate: Optional[float]
-    sell: bool = True
+
+
+@dataclass
+class MatchResult:
+    """Bir kalemin Satta'ya gönderilen eşleşmesi: başarılıysa product_id, değilse error."""
+
+    line_id: int
+    product_id: Optional[int] = None
+    error: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return self.product_id is not None
 
 
 @dataclass
