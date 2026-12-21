@@ -5,8 +5,13 @@ adları ve gövde şekilleri burada güncellenir; ekranlar ve servisler etkilenm
 Sipariş listesi: GET /api/v2/seller_order_list_by_state dokümanına göre.
 Diğer şekiller agent-brief'teki "Satta API" tablosuna göre (satta-ruby#148-#150).
 
-v2 listesinde eşleşen ürünün adı/birimi ve stok bilgisi gelmez; ad ve birim
-Logo kataloğundan tamamlanır (OrderService.fetch_orders).
+Kalem şekli (gerçek v2 yanıtı):
+  products_proposals[].id                         -> kalem kimliği
+  products_proposals[].product{name,unit,...}     -> müşterinin istediği ürün (KPT metni)
+  products_proposals[].seller_company_product     -> eşleşen satıcı ürünü; eşleşmemişse null
+      {id, erp_id, erp_code, product_name, unit}
+Eşleşen ürünün Logo birimi ve stok bilgisi gelmez; birim Logo kataloğundan
+tamamlanır (OrderService.fetch_orders).
 """
 from datetime import date, datetime
 from typing import Any, Dict, Iterable, List, Optional
@@ -21,6 +26,8 @@ LINE_LIST_KEYS = ("products_proposals", "products", "lines")
 ORDER_ID_KEYS = ("id",)
 LINE_ID_KEYS = ("products_proposal_id", "id")
 PRODUCT_ID_KEYS = ("company_product_id", "id")
+LINE_PRODUCT_KEY = "product"                     # müşterinin istediği ürün
+LINE_SELLER_PRODUCT_KEY = "seller_company_product"  # eşleşen satıcı ürünü (yoksa null)
 
 
 def orders_from_response(payload: Any) -> List[Order]:
@@ -60,22 +67,28 @@ def order_from_json(data: Dict[str, Any], position: int = 1) -> Order:
 
 
 def line_from_json(data: Dict[str, Any], position: int, where: str = "Sipariş") -> OrderLine:
-    name = _text(data.get("name"))
+    product = _dict(data.get(LINE_PRODUCT_KEY))
+    seller_product = _dict(data.get(LINE_SELLER_PRODUCT_KEY))
+    name = _text(product.get("name") or data.get("name"))
     line_where = "{}, {}. kalem{}".format(where, position, " ({})".format(name) if name else "")
     return OrderLine(
         id=_required_int(data, LINE_ID_KEYS, line_where, "kalem kimliği"),
         position=position,
-        name=_text(data.get("name")),
-        description=_text(data.get("description")),
+        name=name,
+        description=_text(data.get("description") or product.get("description")),
         amount=_float(data.get("amount")) or 0.0,
-        unit=_text(data.get("unit")),
-        category_id=_int(data.get("category_id")),
-        tax_rate=_float(data.get("tax_rate")),
-        seller_company_product_id=_int(data.get("seller_company_product_id")),
-        erp_id=_text(data.get("seller_company_product_erp_id") or data.get("erp_id")),
-        product_name=_text(data.get("product_name")),
+        unit=_text(product.get("unit") or data.get("unit")),
+        category_id=_int(product.get("category_id") or data.get("category_id")),
+        tax_rate=_first_float(data.get("tax_rate"), product.get("tax_rate")),
+        seller_company_product_id=_int(data.get("seller_company_product_id") or seller_product.get("id")),
+        erp_id=_text(
+            seller_product.get("erp_id") or seller_product.get("erp_code")
+            or data.get("seller_company_product_erp_id") or data.get("erp_id")
+        ),
+        product_name=_text(seller_product.get("product_name") or data.get("product_name")),
+        # Logo'ya giden birim Logo kataloğundan alınır; Satta'daki birim (seller_product.unit) değil.
         product_unit=_text(data.get("product_unit")),
-        product_is_stock=bool(data.get("stock_item")),
+        product_is_stock=bool(seller_product.get("stock_item") or data.get("stock_item")),
         red_no=_text(data.get("mrp_ref_no")),  # kırmızı numara
     )
 
@@ -135,6 +148,14 @@ def _first_list(payload: Any, keys: Iterable[str]) -> List[Any]:
             if isinstance(value, list):
                 return value
     return []
+
+
+def _dict(value: Any) -> Dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _first_float(*values: Any) -> Optional[float]:
+    return next((number for number in map(_float, values) if number is not None), None)
 
 
 def _text(value: Any) -> str:
