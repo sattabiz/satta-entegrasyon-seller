@@ -9,4 +9,5 @@ from app.ui.components.form import FormGroup  # noqa: F401
 from app.ui.components.inputs import SearchField, combo, password_field, text_field  # noqa: F401
 from app.ui.components.labels import badge, label  # noqa: F401
 from app.ui.components.layout import HeaderStrip, Panel, hbox, vbox  # noqa: F401
+from app.ui.components.steps_dialog import StepsDialog  # noqa: F401
 from app.ui.components.tables import configure_list, configure_table  # noqa: F401

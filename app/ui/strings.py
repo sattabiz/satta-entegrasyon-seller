@@ -39,6 +39,10 @@ class Lines:
     COL_STOCK = "Stok"
     COL_RED_NO = "Kırmızı no"
     UNMATCHED_BADGE = "eşleşmedi"
+    PLANNED_BADGE = "Satta'ya gönderilmedi"
+    SEND_DISABLED_UNMATCHED = "Önce tüm kalemleri eşleştirin ya da stok olarak işaretleyin."
+    SEND_DISABLED_PLANNED = "Önce sağdaki 'Seçili Kalemleri Eşleştir' ile eşleşmeleri Satta'ya gönderin."
+    SEND_DISABLED_SENT = "Bu sipariş Logo'ya gönderildi."
     STOCK_PLACEHOLDER = "— (stok)"
     REFERENCE_PREVIEW = "Reference No: {}"
 
@@ -50,12 +54,18 @@ class Catalogue:
     CUSTOMER = "Müşteri"
     PRODUCT_NAME = "Ürün adı"
     SEARCH_PLACEHOLDER = "Ara…"
-    MATCH = "Seçili kaleme eşleştir"
-    REFRESH = "Logo'dan yenile"
+    MATCH_ONE = "Seçili Kalemi Eşleştir"
+    MATCH_MANY = "Seçili Kalemleri Eşleştir ({})"
+    CLEAR_MATCHES = "Eşleşmeleri Kaldır"
     CUSTOMER_NONE = "(müşteri seçin)"
+    CUSTOMER_SEARCHING = "Cari {} Logo'da aranıyor…"
+    CUSTOMER_NO_CODE = "Satta'da bu müşterinin cari kodu yok; cariyi listeden seçin."
+    CUSTOMER_NOT_FOUND = "Cari kodu {} Logo'da bulunamadı; cariyi listeden seçin."
+    CUSTOMER_NO_HISTORY = "Bu cariye daha önce sipariş geçilmemiş."
     ROW_CODE = "Kod {}"
     ROW_ORDER = "{} · Sipariş {} · Kırmızı no {}"
     ROW_NEVER_ORDERED = "Henüz sipariş edilmemiş"
+    PAIR_BADGE = "{}. kalem"
     LOADING = "Logo kataloğu yükleniyor…"
     COUNT = "{} ürün"
 
@@ -77,14 +87,24 @@ class Send:
 
 
 class Match:
-    NO_LINE_TITLE = "Kalem seçilmedi"
-    NO_LINE_TEXT = "Önce alttaki tablodan eşleştirilecek kalemi seçin."
-    NO_PRODUCT_TITLE = "Ürün seçilmedi"
-    NO_PRODUCT_TEXT = "Katalogdan bir ürün seçin."
+    NOTHING_TITLE = "Eşleştirilecek kalem yok"
+    NOTHING_TEXT = "Önce alttaki tablodan bir kalem seçin, sonra sağdaki listeden ürüne tıklayın."
     NOT_ALLOWED_TITLE = "Eşleştirilemez"
-    MATCHING = "{}. kalem eşleştiriliyor…"
-    DONE = "{}. kalem '{}' ürününe eşleştirildi."
+    PLANNED = "{}. kalem '{}' ile eşleştirildi. Bitince 'Seçili Kalem(ler)i Eşleştir' ile Satta'ya gönderin."
+    CLEARED = "{} eşleşme kaldırıldı."
     UNIT_TITLE = "Birim farkı"
+
+
+class MatchSend:
+    TITLE = "Eşleşmeler Satta'ya Gönderiliyor"
+    STEP_PREPARE = "Eşleşmeler Satta'ya gönderilmeye hazırlanıyor"
+    STEP_SEND = "Satta'ya gönderiliyor"
+    ROW = "{}. kalem · {} ({})"
+    DONE = "Eşleşmeler Satta'ya gönderildi."
+    PARTIAL = "{} eşleşme gönderilemedi. Hatalı kalemler beklemede kaldı; düzeltip tekrar gönderebilirsiniz."
+    FAILED = "Eşleşmeler Satta'ya gönderilemedi."
+    CLOSE = "Kapat"
+    STATUS_DONE = "{} eşleşme Satta'ya gönderildi."
 
 
 class Settings:
@@ -153,9 +173,6 @@ class Settings:
         "DOCODE": "Belge No (DOCODE)",
         "SPECODE": "Özel Kod (SPECODE)",
     }
-    TAX_SOURCE = "KDV oranı kaynağı"
-    TAX_SOURCE_SATTA = "Satta sipariş kalemi"
-    TAX_SOURCE_LOGO = "Logo malzeme kartı"
 
     LOGO_TEST = "Logo ve DB Bağlantısını Test Et"
     LOGO_TESTING = "Test ediliyor…"

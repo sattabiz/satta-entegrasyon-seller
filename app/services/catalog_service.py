@@ -17,6 +17,7 @@ class CatalogService:
         self._all: Optional[List[CatalogItem]] = None
         self._customers: Optional[List[Customer]] = None
         self._past: Dict[int, List[CatalogItem]] = {}
+        self._by_code: Dict[str, Optional[Customer]] = {}   # bulunamayan kodlar da (None) tutulur
 
     def all_products(self) -> List[CatalogItem]:
         with self._lock:
@@ -45,12 +46,25 @@ class CatalogService:
                 self._customers = cached
         return cached
 
-    def customer(self, customer_ref: int) -> Optional[Customer]:
-        return self._repository.customer(customer_ref)
+    def customer_by_code(self, code: str) -> Optional[Customer]:
+        """Satta'daki cari koduyla Logo carisi: önce müşteri listesinde, yoksa Logo'da aranır."""
+        code = code.strip()
+        if not code:
+            return None
+        with self._lock:
+            known = next((c for c in self._customers or [] if c.code == code), None)
+            if known is None and code in self._by_code:
+                return self._by_code[code]
+        if known is not None:
+            return known
+        found = self._repository.customer_by_code(code)
+        with self._lock:
+            self._by_code[code] = found
+        return found
 
     def order_fiche_no(self, logical_ref: int) -> str:
         return self._repository.order_fiche_no(logical_ref)
 
     def invalidate(self) -> None:
         with self._lock:
-            self._all, self._customers, self._past = None, None, {}
+            self._all, self._customers, self._past, self._by_code = None, None, {}, {}

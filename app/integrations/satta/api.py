@@ -7,7 +7,7 @@ from typing import Callable, Dict, List, Optional
 
 from app.config.schema import SattaSettings
 from app.core.errors import ConfigurationError
-from app.domain.models import Order, ProductUpsert
+from app.domain.models import Order, SellProduct
 from app.integrations.satta import endpoints, mappers
 from app.integrations.satta.api_key import ApiKey
 from app.integrations.satta.errors import SUPPORT
@@ -22,6 +22,24 @@ _ORDER_LIST_HINTS = {
          .format(endpoints.NEW_ORDERS_STATE, SUPPORT),
 }
 
+_PRODUCT_HINTS = {
+    400: "Uygulama Satta'ya ürün bilgisini eksik gönderdi. Bu bir uygulama hatasıdır. " + SUPPORT,
+    403: "Satta hesabınızın ürün oluşturma/güncelleme yetkisi yok ya da API anahtarı salt okunur. "
+         "Hesabın Satta'da satıcı (ya da alıcı-satıcı) firmada 'sell_manager' veya 'hybrid_manager' gibi "
+         "bir rolde olması gerekir; Satta yöneticinizle görüşün.",
+    404: "Ürün Satta'da bulunamadı (silinmiş olabilir). Eşleştirmeyi tekrar deneyin.",
+    422: "Satta ürün bilgilerini kabul etmedi. Logo'daki ürün adı, kodu ve birimini kontrol edin.",
+}
+
+_LINE_HINTS = {
+    400: "Uygulama Satta'ya kalem bilgisini eksik gönderdi. Bu bir uygulama hatasıdır. " + SUPPORT,
+    403: "Satta hesabınızın sipariş kalemlerini güncelleme yetkisi yok. Hesabın Satta'da "
+         "'sell_manager' veya 'hybrid_manager' rolünde olması gerekir; Satta yöneticinizle görüşün.",
+    404: "Kalem Satta'da bulunamadı ya da firmanıza ait değil. Siparişleri yenileyip tekrar deneyin.",
+    422: "Satta kalemi bu ürüne bağlamadı. Kalem daha önce başka bir ürüne bağlanmışsa değiştirilemez "
+         "(siparişleri yenileyip kalemin ürününe bakın); ya da ürün aktif bir satış ürünü değildir.",
+}
+
 try:  # Python 3.8: typing.Protocol mevcut
     from typing import Protocol
 except ImportError:  # pragma: no cover
@@ -31,9 +49,13 @@ except ImportError:  # pragma: no cover
 class SattaSellerApi(Protocol):
     def list_new_orders(self) -> List[Order]: ...
 
-    def find_or_create_product(self, request: ProductUpsert) -> int: ...
+    def create_sell_product(self, product: SellProduct) -> int:
+        """Satış ürününü oluşturur; aynı erp_id ile varsa mevcut ürünün id'sini döner."""
+        ...
 
-    def assign_product(self, order_id: int, line_id: int, company_product_id: int) -> None: ...
+    def link_line(self, line_id: int, product_id: int) -> None:
+        """Sipariş kalemini satış ürününe bağlar (kalemin seller_company_product_id'si)."""
+        ...
 
     def save_logo_order(self, order_id: int, logo_order_no: str, red_numbers: Dict[int, str]) -> None: ...
 
@@ -60,21 +82,27 @@ class HttpSattaSellerApi:
                 break
         return orders
 
-    def find_or_create_product(self, request: ProductUpsert) -> int:
-        payload = self._client.post(
-            _require(endpoints.FIND_OR_CREATE_PRODUCT, "#148"),
-            mappers.product_upsert_body(request),
-            action="Ürün ({}) Satta'da bulunamadı/oluşturulamadı".format(request.erp_id),
+    def create_sell_product(self, product: SellProduct) -> int:
+        action = "'{}' ürünü Satta'da satış ürünü olarak oluşturulamadı".format(product.erp_id)
+        _status, payload = self._client.post_allowing(
+            endpoints.CREATE_SELL_PRODUCT,
+            mappers.sell_product_body(product),
+            allowed=(endpoints.CREATE_SELL_PRODUCT_EXISTS,),
+            action=action,
+            hints=_PRODUCT_HINTS,
         )
-        return mappers.product_id_from_response(payload)
+        where = "POST {} ({})".format(endpoints.CREATE_SELL_PRODUCT, product.erp_id)
+        return mappers.sell_product_id_from_response(payload, where)
 
-    def assign_product(self, order_id: int, line_id: int, company_product_id: int) -> None:
-        path = _require(endpoints.ASSIGN_LINE_PRODUCT, "#149").format(order_id=order_id, line_id=line_id)
-        self._client.post(
+    def link_line(self, line_id: int, product_id: int) -> None:
+        path = endpoints.UPDATE_PRODUCTS_PROPOSAL.format(id=line_id)
+        payload = self._client.patch(
             path,
-            mappers.assign_product_body(line_id, company_product_id),
-            action="Sipariş {} kalemi Satta'da ürünle eşleştirilemedi".format(order_id),
+            mappers.link_line_body(product_id),
+            action="Satta'daki {} numaralı kalem ürüne bağlanamadı".format(line_id),
+            hints=_LINE_HINTS,
         )
+        mappers.check_line_linked(payload, product_id, "PATCH {}".format(path))
 
     def save_logo_order(self, order_id: int, logo_order_no: str, red_numbers: Dict[int, str]) -> None:
         path = _require(endpoints.SAVE_LOGO_ORDER, "#150").format(order_id=order_id)

@@ -25,9 +25,13 @@ def _label(line: OrderLine) -> str:
 
 
 def unit_warning(line: OrderLine) -> str:
-    if line.is_matched and units_differ(line.unit, line.product_unit):
+    return unit_warning_for(line, line.product_unit) if line.is_matched else ""
+
+
+def unit_warning_for(line: OrderLine, logo_unit: str) -> str:
+    if units_differ(line.unit, logo_unit):
         return "{}: Satta'daki birim '{}', Logo ürününün birimi '{}'. Göndermeden önce miktarı düzeltin.".format(
-            _label(line), line.unit, line.product_unit
+            _label(line), line.unit, logo_unit
         )
     return ""
 
@@ -39,7 +43,14 @@ def check_order(order: Order) -> SendCheck:
         check.errors.append("Bu sipariş zaten Logo'ya gönderilmiş (Logo sipariş no: {}).".format(order.logo_order_no))
         return check
 
-    unmatched = [line for line in order.lines if line.needs_match]
+    planned = order.planned_lines
+    if planned:
+        check.errors.append(
+            "Satta'ya gönderilmemiş eşleşmeler var; önce 'Seçili Kalemleri Eşleştir' ile gönderin:\n"
+            + "\n".join("• " + _label(line) for line in planned)
+        )
+
+    unmatched = [line for line in order.lines if line.needs_match and not line.is_planned]
     if unmatched:
         check.errors.append(
             "Eşleşmemiş kalemler var:\n" + "\n".join("• " + _label(line) for line in unmatched)
@@ -48,9 +59,9 @@ def check_order(order: Order) -> SendCheck:
     if not order.logo_lines:
         check.errors.append("Bu siparişte Logo'ya gidecek kalem yok; tüm kalemler stok. Sipariş gönderilmez.")
 
-    if order.client_erp_id is None:
+    if not order.customer_code:
         check.errors.append(
-            "Müşterinin Logo cari bağlantısı (client_erp_id) yok. Müşteri Satta'da doğrulanmalı."
+            "Müşterinin Logo cari kodu yok. Satta'da müşteriye cari kodu (erp_id, örn. 120.01.023) girilmeli."
         )
 
     for line in order.logo_lines:

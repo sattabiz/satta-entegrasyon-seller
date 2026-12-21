@@ -79,13 +79,13 @@ def hint_for(status: int, overrides: Optional[Dict[int, str]] = None) -> str:
 class SattaDataError(IntegrationError):
     """Satta'nın yanıtı başarılı ama beklenen biçimde değil."""
 
-    def __init__(self, where: str, problem: str):
+    def __init__(self, where: str, problem: str, subject: str = "sipariş verisi"):
         self.where = where
         self.problem = problem
         super().__init__(
-            "Satta'dan gelen sipariş verisi okunamadı.\n\n"
+            "Satta'dan gelen {} okunamadı.\n\n"
             "Yer: {}\nSorun: {}\n"
-            "Ne yapmalı: Satta'nın yanıtı beklenen biçimde değil. {}".format(where, problem, SUPPORT_NO_ID)
+            "Ne yapmalı: Satta'nın yanıtı beklenen biçimde değil. {}".format(subject, where, problem, SUPPORT_NO_ID)
         )
 
 

@@ -5,7 +5,7 @@ Herkes Logo'ya kendi hesabıyla girer: Logo kullanıcı/parola ve Satta hesabı 
 özeldir; SQL bağlantısı ve PPM kuralları bilgisayardaki herkes için ortaktır
 (hangi alanın nerede saklandığı config/schema.py'de).
 """
-from app.config.schema import REFERENCE_FIELDS, TAX_SOURCE_LOGO_ITEM, TAX_SOURCE_SATTA_LINE, AppSettings
+from app.config.schema import REFERENCE_FIELDS, AppSettings
 from app.core.qt import QCheckBox, QSpinBox, QWidget, Signal
 from app.core.tasks import TaskRunner
 from app.integrations.satta.api import api_key_from_settings, store_api_key
@@ -103,10 +103,6 @@ class SettingsPage(QWidget):
             S.REFERENCE_FIELD, combo((S.REFERENCE_FIELD_LABELS.get(name, name), name) for name in REFERENCE_FIELDS)
         )
         rules.add_widget(label(S.REFERENCE_FIELD_HINT, "hint"))
-        self.tax_source = rules.add_row(
-            S.TAX_SOURCE,
-            combo(((S.TAX_SOURCE_SATTA, TAX_SOURCE_SATTA_LINE), (S.TAX_SOURCE_LOGO, TAX_SOURCE_LOGO_ITEM))),
-        )
         column.addWidget(rules)
 
         self.logo_test_button = button(S.LOGO_TEST, "secondary")
@@ -134,7 +130,6 @@ class SettingsPage(QWidget):
             self.logo_user.setText(s.logo_user.logo_user)
             self.logo_password.setText(s.logo_user.logo_password)
             select_combo_data(self.reference_field, s.rules.reference_field)
-            select_combo_data(self.tax_source, s.rules.tax_rate_source)
             self._update_satta_button()
         finally:
             self._loading = False
@@ -157,7 +152,6 @@ class SettingsPage(QWidget):
         s.logo_user.logo_user = self.logo_user.text().strip()
         s.logo_user.logo_password = self.logo_password.text()
         s.rules.reference_field = self.reference_field.currentData()
-        s.rules.tax_rate_source = self.tax_source.currentData()
         return s
 
     # --- Kaydet -------------------------------------------------------------------

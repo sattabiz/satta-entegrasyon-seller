@@ -73,8 +73,9 @@ ORDER BY C.DEFINITION_
 """.format(clcard=tables.clcard, orfiche=tables.orfiche).strip()
 
 
-def customer_by_ref_query(tables: LogoTables) -> str:
-    return "SELECT LOGICALREF AS ref, CODE AS code, DEFINITION_ AS name FROM {} WITH (NOLOCK) WHERE LOGICALREF = ?".format(
+def customer_by_code_query(tables: LogoTables) -> str:
+    """Satta'daki cari kodu (customer.erp_id) ile Logo carisi."""
+    return "SELECT LOGICALREF AS ref, CODE AS code, DEFINITION_ AS name FROM {} WITH (NOLOCK) WHERE CODE = ?".format(
         tables.clcard
     )
 

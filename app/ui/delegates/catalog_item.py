@@ -3,11 +3,20 @@
     Mavi poşet 40x60 baskılı                    (kalın)
     Kod 150.40.60 · Müşteri A
     14.10.2026 · Sipariş SS-0912 · Kırmızı no 308901
+
+Eşleşme renkleri (set_pairing):
+- Seçili ürün, alttaki tabloda seçili kalemin rengini alır.
+- Bir kaleme seçilmiş (Satta'ya gönderilmemiş) ürün o kalemin renginde şerit ve
+  "2. kalem" rozetiyle gösterilir.
 """
-from app.core.qt import QColor, QFont, QSize, QStyledItemDelegate, Qt
+from typing import Dict, List, Optional, Tuple
+
+from app.core.qt import QColor, QFont, QSize, QStyle, QStyledItemDelegate, Qt
 from app.domain.models import CatalogItem
 from app.ui import strings
-from app.ui.delegates.painting import paint_row_background, small_font
+from app.ui.delegates.painting import (
+    paint_badge, paint_pair_bar, paint_row_background, pair_color, small_font, text_width,
+)
 from app.ui.formatting import format_date
 from app.ui.models.roles import OBJECT_ROLE
 from app.ui.theme import TOKENS
@@ -16,6 +25,16 @@ S = strings.Catalogue
 
 
 class CatalogItemDelegate(QStyledItemDelegate):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._active_tint: Optional[Tuple[str, str]] = None
+        self._planned: Dict[str, List[int]] = {}
+
+    def set_pairing(self, active_position: Optional[int], planned: Dict[str, List[int]]) -> None:
+        """active_position: seçili kalemin sırası (eşleştirilebilirse). planned: ürün kodu -> kalem sıraları."""
+        self._active_tint = pair_color(active_position) if active_position else None
+        self._planned = planned
+
     def sizeHint(self, option, index):
         return QSize(option.rect.width(), TOKENS.size.catalogue_row_height)
 
@@ -24,8 +43,16 @@ class CatalogItemDelegate(QStyledItemDelegate):
         if item is None:
             return super().paint(painter, option, index)
 
-        paint_row_background(painter, option)
+        positions = self._planned.get(item.code, [])
+        if option.state & QStyle.State_Selected and self._active_tint is not None:
+            tint = self._active_tint
+        else:
+            tint = pair_color(positions[0]) if positions else None
+        paint_row_background(painter, option, tint)
+        if tint is not None:
+            paint_pair_bar(painter, option.rect, tint)
         rect = option.rect.adjusted(TOKENS.space.md, TOKENS.space.xs + 2, -TOKENS.space.md, -TOKENS.space.xs)
+        badges_width = self._paint_pair_badges(painter, rect, positions, option.font)
         line_height = rect.height() // 3
 
         title_font = QFont(option.font)
@@ -33,7 +60,8 @@ class CatalogItemDelegate(QStyledItemDelegate):
         detail_font = small_font(option.font)
 
         painter.save()
-        self._text(painter, rect, 0, line_height, title_font, TOKENS.color.text, item.name)
+        title_rect = rect.adjusted(0, 0, -badges_width, 0)
+        self._text(painter, title_rect, 0, line_height, title_font, TOKENS.color.text, item.name)
         code_line = S.ROW_CODE.format(item.code)
         if item.last_customer_name:
             code_line += " · " + item.last_customer_name
@@ -42,6 +70,20 @@ class CatalogItemDelegate(QStyledItemDelegate):
         painter.setPen(QColor(TOKENS.color.border_subtle))
         painter.drawLine(option.rect.bottomLeft(), option.rect.bottomRight())
         painter.restore()
+
+    @staticmethod
+    def _paint_pair_badges(painter, rect, positions: List[int], base_font) -> int:
+        """Sağ üstte "2. kalem" rozetleri (sağdan sola); kapladığı genişliği döner."""
+        right = rect.right()
+        center_y = rect.top() + rect.height() // 6
+        for position in reversed(positions):
+            text = S.PAIR_BADGE.format(position)
+            strong, _soft = pair_color(position)
+            width = text_width(small_font(base_font), text) + 2 * TOKENS.space.sm
+            right -= width
+            paint_badge(painter, right, center_y, text, (TOKENS.color.text_inverse, strong), base_font)
+            right -= TOKENS.space.xs
+        return rect.right() - right
 
     @staticmethod
     def _order_line(item: CatalogItem) -> str:

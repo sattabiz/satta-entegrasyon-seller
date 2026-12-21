@@ -35,12 +35,18 @@ NEW_ORDERS_PER_PAGE = 100
 # Sonsuz döngüye karşı üst sınır (100 x 50 = 5.000 sipariş).
 NEW_ORDERS_MAX_PAGES = 50
 
-# TODO(satta-ruby#148): Ürün find-or-create (erp_id ile).
-FIND_OR_CREATE_PRODUCT: Optional[str] = None
+# Satış ürünü oluşturma. Body: {"company_product": {...}}
+#   201 -> yeni ürün company_product içinde ("side": "sell")
+#   409 -> bu erp_id ile ürün zaten var; company_product içinde değişmeden döner
+#          (side "buy" ise satın alma ürünüdür, kullanılamaz)
+CREATE_SELL_PRODUCT = "/api/v2/sell_company_products"
+CREATE_SELL_PRODUCT_EXISTS = 409
 
-# TODO(satta-ruby#149): Sipariş kalemine company_product atama.
-# Yol içinde kalem id'si varsa "{line_id}" yer tutucusu kullanılır.
-ASSIGN_LINE_PRODUCT: Optional[str] = None
+# Sipariş kalemi güncelleme (PATCH; PUT de aynı). {id}: kalemin id'si (products_proposals[].id).
+# Satıcı olarak seller_company_product_id gönderilir: kalem o satış ürününe bağlanır.
+# Bağlanan kalem başka ürüne taşınamaz (422); aynı ürünü tekrar göndermek sorun değildir.
+# Yanıt: products_proposal içinde kalemin satıcı tarafındaki hali (seller_company_product dahil).
+UPDATE_PRODUCTS_PROPOSAL = "/api/v2/products_proposals/{id}"
 
 # TODO(satta-ruby#150): Logo sipariş no ve kırmızı numaraların kaydı.
 # Yol içinde sipariş id'si varsa "{order_id}" yer tutucusu kullanılır.

@@ -4,7 +4,8 @@ from app.core.qt import QAbstractTableModel, QColor, QModelIndex, Qt
 from app.domain.models import Order, OrderLine
 from app.ui import strings
 from app.ui.formatting import format_quantity
-from app.ui.models.roles import OBJECT_ROLE
+from app.ui.delegates.painting import pair_color
+from app.ui.models.roles import OBJECT_ROLE, PAIR_COLOR_ROLE
 from app.ui.theme import TOKENS
 
 S = strings.Lines
@@ -15,6 +16,9 @@ class LinesTableModel(QAbstractTableModel):
 
     Düzenlemeler servis fonksiyonlarına (on_stock / on_red_no) iletilir; kural
     kontrolleri (hangi kalem düzenlenebilir) domain modelindedir.
+
+    Eşleşme rengi (PAIR_COLOR_ROLE): seçili kalem ve katalogdan ürün seçilmiş
+    (Satta'ya henüz gönderilmemiş) kalemler kendi renklerini alır.
     """
 
     COLUMNS = (S.COL_ITEM, S.COL_PRODUCT, S.COL_QTY, S.COL_STOCK, S.COL_RED_NO)
@@ -30,11 +34,25 @@ class LinesTableModel(QAbstractTableModel):
         self._order: Optional[Order] = None
         self._on_stock = on_stock
         self._on_red_no = on_red_no
+        self._current_line_id: Optional[int] = None
 
     def set_order(self, order: Optional[Order]) -> None:
         self.beginResetModel()
         self._order = order
+        self._current_line_id = None
         self.endResetModel()
+
+    def set_current_line(self, line_id: Optional[int]) -> None:
+        previous, self._current_line_id = self._current_line_id, line_id
+        for changed in {previous, line_id} - {None}:
+            self.refresh_line(changed)
+
+    def pair_color(self, line: OrderLine):
+        if self._order is None or self._order.is_sent or line.is_stock:
+            return None
+        if line.is_planned or line.id == self._current_line_id:
+            return pair_color(line.position)
+        return None
 
     @property
     def order(self) -> Optional[Order]:
@@ -79,6 +97,8 @@ class LinesTableModel(QAbstractTableModel):
         column = index.column()
         if role == OBJECT_ROLE:
             return line
+        if role == PAIR_COLOR_ROLE:
+            return self.pair_color(line)
         if role == Qt.CheckStateRole and column == self.COL_STOCK:
             return Qt.Checked if line.is_stock else Qt.Unchecked
         if role in (Qt.DisplayRole, Qt.EditRole):

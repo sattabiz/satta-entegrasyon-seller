@@ -22,7 +22,7 @@ class CatalogRepository(Protocol):
 
     def ordering_customers(self) -> List[Customer]: ...
 
-    def customer(self, customer_ref: int) -> Optional[Customer]: ...
+    def customer_by_code(self, code: str) -> Optional[Customer]: ...
 
     def order_fiche_no(self, logical_ref: int) -> str: ...
 
@@ -45,8 +45,8 @@ class SqlCatalogRepository:
         rows = self._fetch(queries.ordering_customers_query(self._tables))
         return [Customer(ref=int(r[0]), code=_text(r[1]), name=_text(r[2])) for r in rows]
 
-    def customer(self, customer_ref: int) -> Optional[Customer]:
-        rows = self._fetch(queries.customer_by_ref_query(self._tables), customer_ref)
+    def customer_by_code(self, code: str) -> Optional[Customer]:
+        rows = self._fetch(queries.customer_by_code_query(self._tables), code)
         return Customer(ref=int(rows[0][0]), code=_text(rows[0][1]), name=_text(rows[0][2])) if rows else None
 
     def order_fiche_no(self, logical_ref: int) -> str:

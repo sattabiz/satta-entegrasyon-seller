@@ -16,7 +16,8 @@ tamamlanır (OrderService.fetch_orders).
 from datetime import date, datetime
 from typing import Any, Dict, Iterable, List, Optional
 
-from app.domain.models import Order, OrderLine, ProductUpsert
+from app.domain.models import Order, OrderLine, SellProduct
+from app.core.errors import IntegrationError
 from app.integrations.satta.errors import SattaDataError
 
 # --- Yanıt kapları -----------------------------------------------------------
@@ -25,7 +26,11 @@ ORDER_LIST_KEYS = ("orders", "data", "result")
 LINE_LIST_KEYS = ("products_proposals", "products", "lines")
 ORDER_ID_KEYS = ("id",)
 LINE_ID_KEYS = ("products_proposal_id", "id")
-PRODUCT_ID_KEYS = ("company_product_id", "id")
+PRODUCT_KEY = "company_product"
+LINE_KEY = "products_proposal"
+PRODUCT_SIDE_SELL = "sell"
+# Müşterinin Logo cari kodu (CLCARD.CODE, örn. 120.01.023): customer.erp_id
+CUSTOMER_CODE_KEYS = ("erp_id", "erp_code")
 LINE_PRODUCT_KEY = "product"                     # müşterinin istediği ürün
 LINE_SELLER_PRODUCT_KEY = "seller_company_product"  # eşleşen satıcı ürünü (yoksa null)
 
@@ -59,8 +64,7 @@ def order_from_json(data: Dict[str, Any], position: int = 1) -> Order:
         order_no=_text(data.get("order_no") or data.get("id")),
         customer_name=_text(customer.get("name") or data.get("customer_company_name")),
         order_date=_date(data.get("order_date")),
-        # v2 dokümanında yok; Satta eklerse sipariş ya da customer içinden okunur.
-        client_erp_id=_int(data.get("client_erp_id") or customer.get("client_erp_id")),
+        customer_code=_first_text(customer, CUSTOMER_CODE_KEYS),
         logo_order_no=_text(data.get("seller_erp_order_no")),
         lines=lines,
     )
@@ -79,6 +83,7 @@ def line_from_json(data: Dict[str, Any], position: int, where: str = "Sipariş")
         amount=_float(data.get("amount")) or 0.0,
         unit=_text(product.get("unit") or data.get("unit")),
         category_id=_int(product.get("category_id") or data.get("category_id")),
+        category_name=_text(product.get("category_name") or data.get("category_name")),
         tax_rate=_first_float(data.get("tax_rate"), product.get("tax_rate")),
         seller_company_product_id=_int(data.get("seller_company_product_id") or seller_product.get("id")),
         erp_id=_text(
@@ -93,30 +98,59 @@ def line_from_json(data: Dict[str, Any], position: int, where: str = "Sipariş")
     )
 
 
-def product_upsert_body(request: ProductUpsert) -> Dict[str, Any]:
-    body = {
-        "erp_id": request.erp_id,
-        "product_name": request.product_name,
-        "unit": request.unit,
-        "category_id": request.category_id,
-        "sell": request.sell,
+def sell_product_body(product: SellProduct) -> Dict[str, Any]:
+    """POST /api/v2/sell_company_products gövdesi. Fiyat/para birimi gönderilmez (fiyat siparişte)."""
+    body: Dict[str, Any] = {
+        "product_name": product.product_name,
+        "erp_id": product.erp_id,
+        "unit": product.unit,
+        "active": True,
+        "is_stock_item": False,           # yalnızca tip 1 (stok olmayan) kalemler eşleştirilir
     }
-    if request.tax_rate is not None:
-        body["tax_rate"] = request.tax_rate
-    return body
+    if product.category_text:
+        body["category_text"] = product.category_text
+    if product.tax_rate is not None:
+        body["tax_rate"] = product.tax_rate
+    return {PRODUCT_KEY: body}
 
 
-def product_id_from_response(payload: Any) -> int:
-    container = payload.get("company_product", payload) if isinstance(payload, dict) else {}
-    for key in PRODUCT_ID_KEYS:
-        value = _int(container.get(key)) if isinstance(container, dict) else None
-        if value is not None:
-            return value
-    raise ValueError("find-or-create yanıtında company_product id bulunamadı.")
+def sell_product_id_from_response(payload: Any, where: str) -> int:
+    """201 (yeni) ve 409 (zaten var) yanıtlarındaki company_product.id.
+
+    409'da dönen ürün satın alma ürünüyse (side "buy") satış eşleşmesinde kullanılamaz.
+    """
+    product = _dict(payload.get(PRODUCT_KEY)) if isinstance(payload, dict) else {}
+    side = _text(product.get("side"))
+    if side and side != PRODUCT_SIDE_SELL:
+        raise IntegrationError(
+            "'{code}' ürünü Satta'da satış ürünü olarak oluşturulamadı.\n\n"
+            "Satta'nın yanıtı: Bu kod (erp_id) firmanızda bir satın alma ürününde kullanılıyor.\n"
+            "Ne yapmalı: Satta'da '{code}' kodlu satın alma ürününün kodunu düzeltin ya da başka bir "
+            "Logo ürünü seçin.\n\nAyrıntı: {where}".format(code=_text(product.get("erp_id")), where=where)
+        )
+    try:
+        return _required_int(product, ("id",), where, "ürün kimliği (company_product.id)")
+    except SattaDataError as exc:
+        raise SattaDataError(exc.where, exc.problem, subject="ürün verisi") from None
 
 
-def assign_product_body(line_id: int, company_product_id: int) -> Dict[str, Any]:
-    return {"products_proposal_id": line_id, "seller_company_product_id": company_product_id}
+def link_line_body(product_id: int) -> Dict[str, Any]:
+    """PATCH /api/v2/products_proposals/{kalem id}: kalemi satış ürününe bağlar."""
+    return {LINE_KEY: {"seller_company_product_id": product_id}}
+
+
+def check_line_linked(payload: Any, product_id: int, where: str) -> None:
+    """Yanıttaki kalemin gerçekten bu ürüne bağlandığını doğrular."""
+    line = _dict(payload.get(LINE_KEY)) if isinstance(payload, dict) else {}
+    linked = _int(line.get("seller_company_product_id") or _dict(line.get(LINE_SELLER_PRODUCT_KEY)).get("id"))
+    if linked != product_id:
+        raise SattaDataError(
+            where,
+            "Kalem {} numaralı ürüne bağlanmış görünmüyor (yanıttaki ürün: {}).".format(
+                product_id, linked if linked is not None else "yok"
+            ),
+            subject="kalem verisi",
+        )
 
 
 def save_logo_order_body(order_id: int, logo_order_no: str, red_numbers: Dict[int, str]) -> Dict[str, Any]:
@@ -156,6 +190,10 @@ def _dict(value: Any) -> Dict[str, Any]:
 
 def _first_float(*values: Any) -> Optional[float]:
     return next((number for number in map(_float, values) if number is not None), None)
+
+
+def _first_text(data: Dict[str, Any], keys: Iterable[str]) -> str:
+    return next((text for text in (_text(data.get(key)) for key in keys) if text), "")
 
 
 def _text(value: Any) -> str:
