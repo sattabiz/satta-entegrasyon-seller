@@ -22,10 +22,12 @@ public sealed class SalesOrder
 {
     [JsonPropertyName("satta_order_no")] public string SattaOrderNo { get; set; } = "";
     [JsonPropertyName("customer_code")] public string CustomerCode { get; set; } = "";
+    /// <summary>Satta sipariş tarihi, yyyy-MM-dd.</summary>
     [JsonPropertyName("date")] public string Date { get; set; } = "";
-    /// <summary>Kırmızı numaraların yazılacağı ORFICHE sütunu: DOCODE, DOCTRACKINGNR veya SPECODE.</summary>
-    [JsonPropertyName("reference_field")] public string ReferenceField { get; set; } = "";
-    [JsonPropertyName("reference_no")] public string ReferenceNo { get; set; } = "";
+    /// <summary>ORFICHE.SPECODE (Özel Kod). PPM'de her siparişte "P".</summary>
+    [JsonPropertyName("special_code")] public string SpecialCode { get; set; } = "";
+    /// <summary>ORFICHE.DOCTRACKINGNR (Doküman İzleme No): kırmızı numaralar, girildiği gibi.</summary>
+    [JsonPropertyName("doc_tracking_no")] public string DocTrackingNo { get; set; } = "";
     [JsonPropertyName("lines")] public List<SalesOrderLine> Lines { get; set; } = new();
 }
 

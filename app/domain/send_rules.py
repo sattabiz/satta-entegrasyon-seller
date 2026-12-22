@@ -1,4 +1,4 @@
-"""Logo'ya Gönder öncesi kontroller (agent-brief: Rules).
+"""Logo'ya Gönder öncesi kontroller.
 
 errors   -> gönderim yapılmaz
 warnings -> katip onaylarsa gönderilir
@@ -25,7 +25,8 @@ def _label(line: OrderLine) -> str:
 
 
 def unit_warning(line: OrderLine) -> str:
-    return unit_warning_for(line, line.product_unit) if line.is_matched else ""
+    """Logo'ya giden birim (seller_unit; yoksa katalog birimi) Satta'da girilen birimden farklıysa."""
+    return unit_warning_for(line, line.seller_unit or line.product_unit) if line.is_matched else ""
 
 
 def unit_warning_for(line: OrderLine, logo_unit: str) -> str:
@@ -64,12 +65,17 @@ def check_order(order: Order) -> SendCheck:
             "Müşterinin Logo cari kodu yok. Satta'da müşteriye cari kodu (erp_id, örn. 120.01.023) girilmeli."
         )
 
+    if order.logo_lines and order.order_date is None:
+        check.warnings.append("Siparişin tarihi Satta'da yok; Logo siparişine bugünün tarihi yazılacak.")
+
     for line in order.logo_lines:
         if line.is_matched and not line.erp_id:
             check.errors.append("{}: Eşleşen ürünün Logo kodu (erp_id) boş.".format(_label(line)))
-        elif line.is_matched and not line.product_unit:
+        elif line.is_matched and not line.seller_unit:
             check.errors.append(
-                "{}: '{}' kodlu ürün Logo kataloğunda bulunamadı (birim alınamadı).".format(_label(line), line.erp_id)
+                "{}: Satta'daki '{}' kodlu ürünün birimi boş; Logo siparişine birim yazılamaz.".format(
+                    _label(line), line.erp_id
+                )
             )
         warning = unit_warning(line)
         if warning:

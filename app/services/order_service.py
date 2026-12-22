@@ -5,8 +5,8 @@ paylaşılan durumu değiştirmez. Sonuçlar arayüz thread'inde adopt_orders /
 apply_match ile işlenir.
 
 Katibin girdiği stok işaretleri ve kırmızı numaralar Logo'ya gönderilene kadar
-Satta'da tutulmaz (agent-brief, API #4); liste yenilendiğinde kaybolmasınlar
-diye burada taslak olarak saklanır.
+Satta'ya yazılmaz (Logo siparişi oluşunca SendService yazar); liste
+yenilendiğinde kaybolmasınlar diye burada taslak olarak saklanır.
 
 Eşleştirme iki adımdır:
 1. plan_match: katip kaleme katalogdan ürün seçer; yalnızca uygulamada durur.
@@ -23,7 +23,6 @@ import logging
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 
-from app.config.schema import PpmRules
 from app.core.errors import AppError
 from app.domain.models import CatalogItem, MatchResult, Order, OrderLine, SellProduct
 from app.domain.send_rules import unit_warning_for
@@ -53,13 +52,11 @@ class OrderService:
     def __init__(
         self,
         api: SattaSellerApi,
-        rules: PpmRules,
         pending: PendingWritebacks,
         catalog: Optional[CatalogService] = None,
     ):
         self._api = api
         self._catalog = catalog
-        self._rules = rules
         self._pending = pending
         self._drafts: Dict[int, _Draft] = {}
         self.orders: List[Order] = []
@@ -67,7 +64,7 @@ class OrderService:
     # --- Liste ----------------------------------------------------------------
     def fetch_orders(self) -> List[Order]:
         orders = self._api.list_new_orders()
-        pending = {item["order_id"]: item["logo_order_no"] for item in self._pending.all()}
+        pending = {item["order_id"]: item["logo_order_no"] for item in self._pending.all()}  # yeniden gönderimi engeller
         for order in orders:
             if not order.is_sent and order.id in pending:
                 order.logo_order_no = pending[order.id]
@@ -224,4 +221,5 @@ def _set_matched(line: OrderLine, product_id: int, item: CatalogItem) -> None:
     line.erp_id = item.code
     line.product_name = item.name
     line.product_unit = item.unit
+    line.seller_unit = item.unit                 # Satta ürünü bu birimle oluşturuldu
     line.stock_ticked = False

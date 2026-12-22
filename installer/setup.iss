@@ -53,7 +53,7 @@ Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 Name: "desktopicon"; Description: "Masaüstü kısayolu oluştur (tüm kullanıcılar)"; GroupDescription: "Ek görevler:"
 
 [Dirs]
-; Ortak ayarlar (SQL bağlantısı, Satta adresi, PPM kuralları). RDP sunucusundaki her
+; Ortak ayarlar (SQL bağlantısı, Satta adresi). RDP sunucusundaki her
 ; kullanıcı kendi oturumundan kaydedebilsin diye "users-modify" izni verilir.
 Name: "{commonappdata}\Satta\SattaEntegrasyonSeller"; Permissions: users-modify
 

@@ -2,12 +2,11 @@
 
 Firma düzeyi: LG_<firma>_ITEMS, LG_<firma>_CLCARD, LG_<firma>_UNITSETL
 Dönem düzeyi: LG_<firma>_<dönem>_ORFICHE, LG_<firma>_<dönem>_ORFLINE
-Numaralar int olarak doğrulandığı ve sütun adları sabit listeden seçildiği için
+Numaralar int olarak doğrulandığı ve sütun adları sabit olduğu için
 SQL metnine güvenle yerleştirilir; kullanıcı girdisi her zaman parametreyle gider.
 """
 from dataclasses import dataclass
 
-from app.config.schema import REFERENCE_FIELDS
 from app.core.errors import ConfigurationError
 
 
@@ -50,11 +49,3 @@ class LogoTables:
     def orfline(self) -> str:
         return self._period + "_ORFLINE"
 
-
-def reference_column(name: str) -> str:
-    column = (name or "").strip().upper()
-    if column not in REFERENCE_FIELDS:
-        raise ConfigurationError(
-            "Reference No alanı {} olmalı (şu an: '{}').".format(" / ".join(REFERENCE_FIELDS), name)
-        )
-    return column

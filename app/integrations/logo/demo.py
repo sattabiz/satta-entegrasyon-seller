@@ -39,6 +39,12 @@ class DemoCatalogRepository:
     def order_fiche_no(self, logical_ref: int) -> str:
         return ""
 
+    def order_logical_ref(self, fiche_no: str) -> int:
+        return 0
+
+    def red_no_max_length(self) -> Optional[int]:
+        return 51
+
 
 class DemoLogoOrderWriter:
     _numbers = itertools.count(1001)
@@ -47,4 +53,5 @@ class DemoLogoOrderWriter:
         return "Demo mod: Logo bağlantısı simüle edildi."
 
     def create_sales_order(self, payload: dict) -> LogoOrderResult:
-        return LogoOrderResult(fiche_no="DEMO-{:05d}".format(next(self._numbers)), logical_ref=0)
+        number = next(self._numbers)
+        return LogoOrderResult(fiche_no="DEMO-{:05d}".format(number), logical_ref=50000 + number)

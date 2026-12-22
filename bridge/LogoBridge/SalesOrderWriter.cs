@@ -6,12 +6,14 @@ namespace LogoBridge;
 
 /// <summary>
 /// Logo satış siparişi (doSalesOrderSlip = ORFICHE TRCODE 1) oluşturur.
-/// Yalnızca agent-brief'teki alanlar yazılır: cari, tip 1 kalemler (kod, miktar, birim)
-/// ve Reference No. Fiyat ve ödeme bilgisi muhasebe tarafından sevkiyatta girilir.
+/// Yazılan alanlar: tarih, cari, Özel Kod (SPECODE), Doküman İzleme No (DOCTRACKINGNR)
+/// ve stok olmayan kalemler (kod, miktar, birim). Fiyat ve ödeme bilgisi muhasebe
+/// tarafından sevkiyatta girilir.
 /// </summary>
 public static class SalesOrderWriter
 {
-    private static readonly string[] AllowedReferenceColumns = ["DOCODE", "DOCTRACKINGNR", "SPECODE"];
+    private const string SpecialCodeColumn = "SPECODE";
+    private const string DocTrackingColumn = "DOCTRACKINGNR";
     private const int LineTypeMaterial = 0;
 
     public static BridgeResult Create(LogoSession session, SalesOrder order)
@@ -29,8 +31,10 @@ public static class SalesOrderWriter
             fields.FieldByName("TIME").Value = PackTime(DateTime.Now);
             fields.FieldByName("ARP_CODE").Value = order.CustomerCode;
 
-            if (!string.IsNullOrWhiteSpace(order.ReferenceNo))
-                SetByDbColumn(fields, order.ReferenceField, order.ReferenceNo);
+            if (!string.IsNullOrWhiteSpace(order.SpecialCode))
+                SetByDbColumn(fields, SpecialCodeColumn, order.SpecialCode);
+            if (!string.IsNullOrWhiteSpace(order.DocTrackingNo))
+                SetByDbColumn(fields, DocTrackingColumn, order.DocTrackingNo);
 
             dynamic lines = fields.FieldByName("TRANSACTIONS").Lines;
             for (var index = 0; index < order.Lines.Count; index++)
@@ -50,7 +54,7 @@ public static class SalesOrderWriter
                 throw new BridgeException("Logo satış siparişini kaydetmedi.", "LOGO_POST_FAILED", CollectErrors(session, data));
 
             var result = BridgeResult.Success($"Logo satış siparişi oluşturuldu (Satta {order.SattaOrderNo}).");
-            result.LogicalRef = ToInt(ReadByDbColumn(fields, "LOGICALREF"));
+            result.LogicalRef = ReadLogicalRef(data, fields);
             result.FicheNo = Convert.ToString(ReadByDbColumn(fields, "FICHENO"), CultureInfo.InvariantCulture) ?? "";
             return result;
         }
@@ -68,10 +72,23 @@ public static class SalesOrderWriter
             throw new BridgeException("Logo'ya gidecek kalem yok.", "ORDER_NO_LINES");
         if (order.Lines.Any(l => string.IsNullOrWhiteSpace(l.Code)))
             throw new BridgeException("Malzeme kodu boş olan kalem var.", "ORDER_LINE_CODE_EMPTY");
-        if (!AllowedReferenceColumns.Contains(order.ReferenceField.ToUpperInvariant()))
-            throw new BridgeException(
-                $"Reference No alanı {string.Join(" / ", AllowedReferenceColumns)} olmalı (gelen: '{order.ReferenceField}').",
-                "ORDER_REFERENCE_FIELD_INVALID");
+        if (order.Lines.Any(l => string.IsNullOrWhiteSpace(l.UnitCode)))
+            throw new BridgeException("Birimi boş olan kalem var.", "ORDER_LINE_UNIT_EMPTY");
+        if (!DateTime.TryParseExact(order.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            throw new BridgeException($"Sipariş tarihi geçersiz: '{order.Date}'.", "ORDER_DATE_INVALID");
+    }
+
+    /// <summary>
+    /// Kaydedilen siparişin LOGICALREF'i. Önce alanlardan, olmazsa LObjects'in
+    /// DataReference / InternalReference özelliklerinden okunur (buyer bridge'de de bu özellikler okunur).
+    /// </summary>
+    private static int ReadLogicalRef(dynamic data, dynamic fields)
+    {
+        var fromField = ToInt(ReadByDbColumn(fields, "LOGICALREF"));
+        if (fromField > 0) return fromField;
+        try { int value = ToInt(data.DataReference); if (value > 0) return value; } catch { /* sürümde yok */ }
+        try { int value = ToInt(data.InternalReference); if (value > 0) return value; } catch { /* sürümde yok */ }
+        return 0;
     }
 
     /// <summary>

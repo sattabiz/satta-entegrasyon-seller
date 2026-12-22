@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 def build_catalog_repository(settings: AppSettings):
     if settings.logo_sql.use_demo:
         return DemoCatalogRepository()
-    return SqlCatalogRepository(settings.logo_sql, settings.rules)
+    return SqlCatalogRepository(settings.logo_sql)
 
 
 def build_logo_writer(settings: AppSettings):
@@ -45,10 +45,8 @@ class AppContext:
         self.settings: AppSettings = self.store.load()
         satta_api = create_satta_api(self.settings.satta, on_api_key_changed=self._save_api_key)
         self.catalog = CatalogService(build_catalog_repository(self.settings))
-        self.orders = OrderService(satta_api, self.settings.rules, self.pending, self.catalog)
-        self.sender = SendService(
-            satta_api, self.catalog, build_logo_writer(self.settings), self.settings.rules, self.pending
-        )
+        self.orders = OrderService(satta_api, self.pending, self.catalog)
+        self.sender = SendService(satta_api, self.catalog, build_logo_writer(self.settings), self.pending)
 
     def _save_api_key(self, api_key: ApiKey) -> None:
         """Arka planda alınan yeni anahtarı kaydeder (bir sonraki açılışta yeniden giriş gerekmez)."""
