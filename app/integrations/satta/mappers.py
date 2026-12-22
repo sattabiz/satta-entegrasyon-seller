@@ -3,15 +3,16 @@
 Satta'daki alan adları sadece bu dosyada geçer. API dokümanı geldiğinde alan
 adları ve gövde şekilleri burada güncellenir; ekranlar ve servisler etkilenmez.
 Sipariş listesi: GET /api/v2/seller_order_list_by_state dokümanına göre.
-Diğer şekiller agent-brief'teki "Satta API" tablosuna göre (satta-ruby#148-#150).
+Kalem ve sipariş güncelleme: PATCH /api/v2/products_proposals/{id}, PATCH /api/v2/orders/{id}.
 
 Kalem şekli (gerçek v2 yanıtı):
   products_proposals[].id                         -> kalem kimliği
   products_proposals[].product{name,unit,...}     -> müşterinin istediği ürün (KPT metni)
   products_proposals[].seller_company_product     -> eşleşen satıcı ürünü; eşleşmemişse null
       {id, erp_id, erp_code, product_name, unit}
-Eşleşen ürünün Logo birimi ve stok bilgisi gelmez; birim Logo kataloğundan
-tamamlanır (OrderService.fetch_orders).
+Logo siparişine giden birim eşleşen satış ürününün birimidir
+(seller_company_product.unit); katalogdaki Logo birimi yalnızca uyarı ve
+gösterim için OrderService.fetch_orders'ta tamamlanır.
 """
 from datetime import date, datetime
 from typing import Any, Dict, Iterable, List, Optional
@@ -28,6 +29,7 @@ ORDER_ID_KEYS = ("id",)
 LINE_ID_KEYS = ("products_proposal_id", "id")
 PRODUCT_KEY = "company_product"
 LINE_KEY = "products_proposal"
+ORDER_KEY = "order"
 PRODUCT_SIDE_SELL = "sell"
 # Müşterinin Logo cari kodu (CLCARD.CODE, örn. 120.01.023): customer.erp_id
 CUSTOMER_CODE_KEYS = ("erp_id", "erp_code")
@@ -91,8 +93,9 @@ def line_from_json(data: Dict[str, Any], position: int, where: str = "Sipariş")
             or data.get("seller_company_product_erp_id") or data.get("erp_id")
         ),
         product_name=_text(seller_product.get("product_name") or data.get("product_name")),
-        # Logo'ya giden birim Logo kataloğundan alınır; Satta'daki birim (seller_product.unit) değil.
+        # Katalogdaki Logo birimi (uyarı ve gösterim için); Logo siparişine seller_unit gider.
         product_unit=_text(data.get("product_unit")),
+        seller_unit=_text(seller_product.get("unit")),
         product_is_stock=bool(seller_product.get("stock_item") or data.get("stock_item")),
         red_no=_text(data.get("mrp_ref_no")),  # kırmızı numara
     )
@@ -153,14 +156,36 @@ def check_line_linked(payload: Any, product_id: int, where: str) -> None:
         )
 
 
-def save_logo_order_body(order_id: int, logo_order_no: str, red_numbers: Dict[int, str]) -> Dict[str, Any]:
-    return {
-        "order_id": order_id,
-        "seller_erp_order_no": logo_order_no,
-        "products_proposals": [
-            {"products_proposal_id": line_id, "mrp_ref_no": red_no} for line_id, red_no in red_numbers.items()
-        ],
-    }
+def red_no_body(red_no: str) -> Dict[str, Any]:
+    """PATCH /api/v2/products_proposals/{kalem id}: kırmızı numara satıcının MRP referansına yazılır."""
+    return {LINE_KEY: {"mrp_ref_no": red_no}}
+
+
+def check_red_no_saved(payload: Any, red_no: str, where: str) -> None:
+    line = _dict(payload.get(LINE_KEY)) if isinstance(payload, dict) else {}
+    saved = _text(line.get("mrp_ref_no"))
+    if saved != red_no.strip():
+        raise SattaDataError(
+            where,
+            "Kalemin kırmızı numarası '{}' olarak kaydedilmiş görünmüyor (yanıttaki: '{}').".format(red_no, saved),
+            subject="kalem verisi",
+        )
+
+
+def order_ref_body(logo_ref: str) -> Dict[str, Any]:
+    """PATCH /api/v2/orders/{sipariş id}: Logo siparişinin LOGICALREF'i."""
+    return {ORDER_KEY: {"seller_erp_order_no": logo_ref}}
+
+
+def check_order_ref_saved(payload: Any, logo_ref: str, where: str) -> None:
+    order = _dict(payload.get(ORDER_KEY)) if isinstance(payload, dict) else {}
+    saved = _text(order.get("seller_erp_order_no"))
+    if saved != logo_ref.strip():
+        raise SattaDataError(
+            where,
+            "Siparişin Logo referansı '{}' olarak kaydedilmiş görünmüyor (yanıttaki: '{}').".format(logo_ref, saved),
+            subject="sipariş verisi",
+        )
 
 
 # --- Yardımcılar ---------------------------------------------------------------

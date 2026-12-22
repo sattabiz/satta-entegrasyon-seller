@@ -11,8 +11,6 @@ from dataclasses import dataclass, field
 SHARED = "shared"
 USER = "user"
 
-REFERENCE_FIELDS = ("DOCTRACKINGNR", "DOCODE", "SPECODE")
-
 
 def _f(default, scope: str, secret: bool = False, env: str = ""):
     return field(default=default, metadata={"scope": scope, "secret": secret, "env": env})
@@ -54,15 +52,7 @@ class LogoUserSettings:
 
 
 @dataclass
-class PpmRules:
-    # Kırmızı numaraların yazılacağı ORFICHE alanı: PPM'de Doküman İzleme No.
-    reference_field: str = _f("DOCTRACKINGNR", SHARED, env="PPM_REFERENCE_FIELD")
-    # Satta'da oluşturulan ürünün KDV oranı her zaman eşleştirilen Logo ürününden alınır.
-
-
-@dataclass
 class AppSettings:
     satta: SattaSettings = field(default_factory=SattaSettings)
     logo_sql: LogoSqlSettings = field(default_factory=LogoSqlSettings)
     logo_user: LogoUserSettings = field(default_factory=LogoUserSettings)
-    rules: PpmRules = field(default_factory=PpmRules)

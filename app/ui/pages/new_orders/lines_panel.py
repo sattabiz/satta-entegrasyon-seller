@@ -7,7 +7,7 @@ from typing import Callable, Optional
 
 from app.core.qt import QAbstractItemView, QFrame, QTableView, Signal
 from app.domain.models import Order, OrderLine
-from app.domain.reference_no import build_reference_no
+from app.domain.logo_order import join_red_numbers
 from app.ui import strings
 from app.ui.components import HeaderStrip, badge, button, configure_table, label, vbox
 from app.ui.delegates.pair_tint import PairTintDelegate
@@ -128,7 +128,7 @@ class LinesPanel(QFrame):
 
     def _update_reference_preview(self) -> None:
         order = self.model.order
-        reference = build_reference_no(line.red_no for line in order.logo_lines) if order else ""
+        reference = join_red_numbers(line.red_no for line in order.logo_lines) if order else ""
         self.reference_preview.setText(S.REFERENCE_PREVIEW.format(reference) if reference else "")
 
 

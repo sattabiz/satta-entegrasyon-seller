@@ -65,6 +65,12 @@ class CatalogService:
     def order_fiche_no(self, logical_ref: int) -> str:
         return self._repository.order_fiche_no(logical_ref)
 
+    def order_logical_ref(self, fiche_no: str) -> int:
+        return self._repository.order_logical_ref(fiche_no)
+
+    def red_no_max_length(self) -> Optional[int]:
+        return self._repository.red_no_max_length()
+
     def invalidate(self) -> None:
         with self._lock:
             self._all, self._customers, self._past, self._by_code = None, None, {}, {}

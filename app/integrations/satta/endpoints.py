@@ -1,11 +1,7 @@
 """Satta API uç noktaları: TEK MERKEZ.
 
-Swagger: <base_url>/api-docs. Yeni uç noktalar sattabiz/satta-ruby #146-#150
-issue'larında; test ortamına çıkınca aşağıdaki TODO'lu yollar doküman/Swagger'a
-göre doldurulacak. Yol None iken HTTP modunda çağrılırsa açık bir hata verilir
-(stub modu bu değerleri kullanmaz).
+Swagger: <base_url>/api-docs.
 """
-from typing import Optional
 
 # Ayarlarda adres boşsa kullanılan varsayılan. Kullanıcı başka bir adres girerse
 # (canlı, test ...) tüm istekler o adrese gider; bkz. http_client.normalize_base_url.
@@ -45,12 +41,16 @@ CREATE_SELL_PRODUCT_EXISTS = 409
 # Sipariş kalemi güncelleme (PATCH; PUT de aynı). {id}: kalemin id'si (products_proposals[].id).
 # Satıcı olarak seller_company_product_id gönderilir: kalem o satış ürününe bağlanır.
 # Bağlanan kalem başka ürüne taşınamaz (422); aynı ürünü tekrar göndermek sorun değildir.
+# Kırmızı numara da buradan yazılır: {"products_proposal": {"mrp_ref_no": "..."}}.
+# Yalnızca gönderilen alanlar değişir; boş değer alanı temizler.
 # Yanıt: products_proposal içinde kalemin satıcı tarafındaki hali (seller_company_product dahil).
 UPDATE_PRODUCTS_PROPOSAL = "/api/v2/products_proposals/{id}"
 
-# TODO(satta-ruby#150): Logo sipariş no ve kırmızı numaraların kaydı.
-# Yol içinde sipariş id'si varsa "{order_id}" yer tutucusu kullanılır.
-SAVE_LOGO_ORDER: Optional[str] = None
+# Sipariş güncelleme (PATCH; PUT de aynı). {id}: siparişin id'si.
+# Satıcı olarak {"order": {"seller_erp_order_no": "..."}}: Logo siparişinin LOGICALREF'i.
+# Dolduktan sonra sipariş include_all=false listesinde gelmez.
+# Yanıt: order, Seller Order List by State'teki bir siparişle aynı şekilde.
+UPDATE_ORDER = "/api/v2/orders/{id}"
 
 # Kullanılmaması gereken: POST /api/v1/company_products id döndürmüyor ve var olan
 # ürünlerin üzerine yazıyor (agent-brief).

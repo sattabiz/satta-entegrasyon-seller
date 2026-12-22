@@ -141,15 +141,24 @@ class StubSattaSellerApi:
             payload = {"products_proposal": copy.deepcopy(line)}
         mappers.check_line_linked(payload, product_id, "stub")
 
-    def save_logo_order(self, order_id: int, logo_order_no: str, red_numbers: Dict[int, str]) -> None:
+    def save_red_no(self, line_id: int, red_no: str) -> None:
+        with self._lock:
+            line = self._find_line(line_id)
+            line["mrp_ref_no"] = red_no
+            payload = {"products_proposal": copy.deepcopy(line)}
+        mappers.check_red_no_saved(payload, red_no, "stub")
+
+    def save_logo_order_ref(self, order_id: int, logo_ref: str) -> None:
         with self._lock:
             order = self._order(order_id)
-            order["seller_erp_order_no"] = logo_order_no
-            for line_id, red_no in red_numbers.items():
-                self._find_line(order_id, line_id)["mrp_ref_no"] = red_no
+            order["seller_erp_order_no"] = logo_ref
+            payload = {"order": copy.deepcopy(order)}
+        mappers.check_order_ref_saved(payload, logo_ref, "stub")
 
     def _order(self, order_id: int) -> Dict[str, Any]:
         return next(order for order in self._data["orders"] if order["id"] == order_id)
 
-    def _find_line(self, order_id: int, line_id: int) -> Dict[str, Any]:
-        return next(line for line in self._order(order_id)["products_proposals"] if line["id"] == line_id)
+    def _find_line(self, line_id: int) -> Dict[str, Any]:
+        return next(
+            line for order in self._data["orders"] for line in order["products_proposals"] if line["id"] == line_id
+        )

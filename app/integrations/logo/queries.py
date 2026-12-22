@@ -82,3 +82,18 @@ def customer_by_code_query(tables: LogoTables) -> str:
 
 def order_fiche_no_query(tables: LogoTables) -> str:
     return "SELECT FICHENO FROM {} WITH (NOLOCK) WHERE LOGICALREF = ?".format(tables.orfiche)
+
+
+def order_logical_ref_query(tables: LogoTables) -> str:
+    """Fiş numarasıyla satış siparişinin LOGICALREF'i (bridge referansı okuyamazsa)."""
+    return "SELECT LOGICALREF FROM {} WITH (NOLOCK) WHERE FICHENO = ? AND TRCODE = 1 ORDER BY LOGICALREF DESC".format(
+        tables.orfiche
+    )
+
+
+def column_max_length_query() -> str:
+    """Bir sütunun karakter sınırı (parametreler: tablo adı, sütun adı)."""
+    return (
+        "SELECT CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS "
+        "WHERE TABLE_NAME = ? AND COLUMN_NAME = ?"
+    )

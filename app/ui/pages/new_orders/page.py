@@ -10,11 +10,12 @@ from typing import Dict, List, Optional
 from app.core.qt import QSplitter, Qt, QWidget, Signal
 from app.core.tasks import TaskRunner
 from app.domain.models import CatalogItem, Order, OrderLine
-from app.domain.reference_no import build_reference_no
+from app.domain.logo_order import SPECIAL_CODE, join_red_numbers
 from app.services import order_service as steps
+from app.services import send_service as send_steps
 from app.services.context import AppContext
 from app.ui import strings
-from app.ui.components import StepsDialog, ask, confirm, show_error, show_info, show_warning, vbox
+from app.ui.components import StepsDialog, ask, confirm, show_error, show_warning, vbox
 from app.ui.components.dialogs import error_text
 from app.ui.components.steps_dialog import DONE, FAILED, RUNNING
 from app.ui.pages.new_orders.catalogue_panel import CataloguePanel
@@ -288,27 +289,51 @@ class NewOrdersPage(QWidget):
         if check.warnings and not ask(self, S.WARNINGS_TITLE, S.WARNINGS_TEXT.format("\n".join("• " + w for w in check.warnings))):
             return
         stock_count = len(order.lines) - len(order.logo_lines)
-        reference = build_reference_no(line.red_no for line in order.logo_lines) or strings.Common.DASH
-        if not confirm(self, S.CONFIRM_TITLE, S.CONFIRM_TEXT.format(order.order_no, len(order.logo_lines), stock_count, reference)):
+        red_numbers = join_red_numbers(line.red_no for line in order.logo_lines) or strings.Common.DASH
+        text = S.CONFIRM_TEXT.format(order.order_no, len(order.logo_lines), stock_count, SPECIAL_CODE, red_numbers)
+        if not confirm(self, S.CONFIRM_TITLE, text):
             return
 
+        dialog = self._send_dialog(order)
         self.lines_panel.set_busy(True)
         self.status_message.emit(S.SENDING.format(order.order_no))
+        dialog.open()
+
+        def progress(event):
+            key, state, detail = event
+            dialog.set_state(key, state, detail)
 
         def sent(outcome):
             order.logo_order_no = outcome.logo_order_no
             self._finish_send(order)
             if outcome.satta_saved:
-                show_info(self, S.DONE_TITLE, S.DONE_TEXT.format(order.order_no, outcome.logo_order_no))
+                dialog.finish(True, S.DONE_TEXT.format(order.order_no, outcome.logical_ref, outcome.fiche_no or "-"), S.CLOSE)
             else:
-                show_warning(self, S.SATTA_PENDING_TITLE, S.SATTA_PENDING_TEXT.format(outcome.logo_order_no, outcome.message))
+                dialog.finish(False, S.SATTA_PENDING_TEXT.format(outcome.logical_ref), S.CLOSE)
 
         def failed(error):
             self.lines_panel.set_busy(False)
             self.status_message.emit("")
-            show_error(self, error)
+            created = self._ctx.pending.logo_order_no(order.id)
+            if created:  # Logo siparişi oluştu ama referansı okunamadı: tekrar gönderilmesin
+                order.logo_order_no = created
+                self._finish_send(order)
+            dialog.finish(False, S.FAILED_AFTER_LOGO if created else S.FAILED, S.CLOSE)
 
-        self._tasks.run(lambda: self._ctx.sender.send(order), sent, failed)
+        self._tasks.run(lambda report: self._ctx.sender.send(order, report), sent, failed, on_progress=progress)
+
+    def _send_dialog(self, order: Order) -> StepsDialog:
+        S = strings.Send
+        dialog = StepsDialog(S.STEPS_TITLE.format(order.order_no), self)
+        dialog.add_step(send_steps.STEP_CHECK_SATTA, S.STEP_CHECK_SATTA)
+        dialog.add_step(send_steps.STEP_CHECK_LOGO, S.STEP_CHECK_LOGO)
+        dialog.add_step(send_steps.STEP_LOGO_ORDER, S.STEP_LOGO_ORDER.format(len(order.logo_lines)))
+        dialog.add_step(send_steps.STEP_RED_NOS, S.STEP_RED_NOS)
+        for line in order.logo_lines:
+            if line.red_no.strip():
+                dialog.add_step(send_steps.red_no_step(line.id), S.RED_NO_ROW.format(line.position, line.red_no.strip()), indent=True)
+        dialog.add_step(send_steps.STEP_ORDER_REF, S.STEP_ORDER_REF)
+        return dialog
 
     def _finish_send(self, order: Order) -> None:
         pending_ids = [item["order_id"] for item in self._ctx.pending.all()]

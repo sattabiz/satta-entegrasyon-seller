@@ -5,7 +5,7 @@ ve servisler yalnızca bu modelleri tanır.
 """
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 
 @dataclass
@@ -44,7 +44,8 @@ class OrderLine:
     seller_company_product_id: Optional[int] = None
     erp_id: str = ""                              # eşleşen ürünün Logo malzeme kodu (ITEMS.CODE)
     product_name: str = ""                        # eşleşen ürünün adı
-    product_unit: str = ""                        # eşleşen ürünün birimi (Logo'dan)
+    product_unit: str = ""                        # eşleşen ürünün birimi (Logo kataloğundan)
+    seller_unit: str = ""                         # seller_company_product.unit: Logo siparişine giden birim
     product_is_stock: bool = False                # company_product.stock_item
     stock_ticked: bool = False                    # katip KPT satırını elle "Stok" işaretledi
     red_no: str = ""
@@ -94,7 +95,7 @@ class Order:
     customer_name: str
     order_date: Optional[date]
     customer_code: str = ""                       # müşterinin Logo cari kodu (CLCARD.CODE), Satta customer.erp_id
-    logo_order_no: str = ""                       # boşsa "Logo'ya gönderilmedi"
+    logo_order_no: str = ""                       # seller_erp_order_no (Logo LOGICALREF); boşsa "Logo'ya gönderilmedi"
     lines: List[OrderLine] = field(default_factory=list)
 
     @property
@@ -169,7 +170,11 @@ class LogoOrderResult:
 @dataclass
 class SendOutcome:
     order_id: int
-    logo_order_no: str
-    satta_saved: bool
-    red_numbers: Dict[int, str] = field(default_factory=dict)
+    logical_ref: int                              # Satta'ya seller_erp_order_no olarak yazılır
+    fiche_no: str                                 # Logo'nun verdiği sipariş fiş numarası (bilgi için)
+    satta_saved: bool                             # kırmızı numaralar ve Logo referansı Satta'ya yazıldı mı
     message: str = ""
+
+    @property
+    def logo_order_no(self) -> str:
+        return str(self.logical_ref) if self.logical_ref else ""

@@ -44,7 +44,7 @@ class Lines:
     SEND_DISABLED_PLANNED = "Önce sağdaki 'Seçili Kalemleri Eşleştir' ile eşleşmeleri Satta'ya gönderin."
     SEND_DISABLED_SENT = "Bu sipariş Logo'ya gönderildi."
     STOCK_PLACEHOLDER = "— (stok)"
-    REFERENCE_PREVIEW = "Reference No: {}"
+    REFERENCE_PREVIEW = "Doküman İzleme No: {}"
 
 
 class Catalogue:
@@ -72,18 +72,34 @@ class Catalogue:
 
 class Send:
     CONFIRM_TITLE = "Logo'ya Gönder"
-    CONFIRM_TEXT = "Sipariş {} Logo'ya gönderilecek.\n\nLogo'ya gidecek kalem: {}\nStok kalemi (gönderilmez): {}\nReference No: {}"
+    CONFIRM_TEXT = (
+        "Sipariş {} Logo'ya gönderilecek.\n\nLogo'ya gidecek kalem: {}\nStok kalemi (gönderilmez): {}\n"
+        "Özel Kod: {}\nDoküman İzleme No: {}"
+    )
     WARNINGS_TITLE = "Uyarılar"
     WARNINGS_TEXT = "Göndermeden önce şunlara bakın:\n\n{}\n\nYine de gönderilsin mi?"
     CANNOT_SEND_TITLE = "Gönderilemez"
     SENDING = "Sipariş {} Logo'ya gönderiliyor…"
-    DONE_TITLE = "Logo'ya Gönderildi"
-    DONE_TEXT = "Logo siparişi oluşturuldu.\n\nSatta sipariş: {}\nLogo sipariş no: {}"
-    SATTA_PENDING_TITLE = "Satta'ya Yazılamadı"
+
+    STEPS_TITLE = "Sipariş {} Logo'ya Gönderiliyor"
+    STEP_CHECK_SATTA = "Sipariş Satta'da kontrol ediliyor"
+    STEP_CHECK_LOGO = "Logo carisi ve Doküman İzleme No kontrol ediliyor"
+    STEP_LOGO_ORDER = "Logo'da satış siparişi oluşturuluyor ({} kalem)"
+    STEP_RED_NOS = "Kırmızı numaralar Satta'ya yazılıyor"
+    RED_NO_ROW = "{}. kalem · {}"
+    STEP_ORDER_REF = "Logo sipariş referansı Satta'ya yazılıyor"
+    DONE_TEXT = "Sipariş {} Logo'ya gönderildi. Logo ref: {} · Fiş no: {}"
     SATTA_PENDING_TEXT = (
-        "Logo siparişi oluşturuldu (Logo sipariş no: {}), ancak bu bilgi Satta'ya yazılamadı.\n\n"
-        "Sipariş tekrar gönderilmeyecek; uygulama açık kaldığı sürece Satta'ya yazmayı her yenilemede yeniden deneyecek.\n\nHata: {}"
+        "Logo siparişi oluşturuldu (Logo ref: {}), ancak Satta'ya yazma tamamlanamadı.\n\n"
+        "Sipariş Logo'ya tekrar gönderilmeyecek. Uygulama açık kaldığı sürece kalan Satta yazmaları "
+        "her yenilemede yeniden denenir."
     )
+    FAILED = "Sipariş Logo'ya gönderilmedi; Satta'ya bir şey yazılmadı."
+    FAILED_AFTER_LOGO = (
+        "Logo siparişi oluştu ancak Logo referansı okunamadı; Satta'ya yazılmadı. "
+        "Siparişi tekrar göndermeyin, Logo'yu kontrol edip destek ekibine bildirin."
+    )
+    CLOSE = "Kapat"
 
 
 class Match:
@@ -164,15 +180,6 @@ class Settings:
     LOGO_USER_PLACEHOLDER = "Logo kullanıcı adı"
     LOGO_PASSWORD = "Logo Parola"
     LOGO_PASSWORD_PLACEHOLDER = "Logo parola"
-
-    RULES_GROUP = "PPM Sipariş Kuralları"
-    REFERENCE_FIELD = "Reference No alanı"
-    REFERENCE_FIELD_HINT = "Kırmızı numaraların yazılacağı Logo sipariş alanı (ORFICHE)"
-    REFERENCE_FIELD_LABELS = {
-        "DOCTRACKINGNR": "Doküman İzleme No (DOCTRACKINGNR)",
-        "DOCODE": "Belge No (DOCODE)",
-        "SPECODE": "Özel Kod (SPECODE)",
-    }
 
     LOGO_TEST = "Logo ve DB Bağlantısını Test Et"
     LOGO_TESTING = "Test ediliyor…"

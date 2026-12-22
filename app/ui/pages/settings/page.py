@@ -1,11 +1,11 @@
 """Ayarlar sayfası (buyer entegrasyonundaki Ayarlar sekmesinin seller uyarlaması).
 
-Satta grubu | Logo connector grubu (Bilgi, Database, Connector Kullanıcı, PPM kuralları)
+Satta grubu | Logo connector grubu (Bilgi, Database, Connector Kullanıcı)
 Herkes Logo'ya kendi hesabıyla girer: Logo kullanıcı/parola ve Satta hesabı kişiye
-özeldir; SQL bağlantısı ve PPM kuralları bilgisayardaki herkes için ortaktır
+özeldir; SQL bağlantısı bilgisayardaki herkes için ortaktır
 (hangi alanın nerede saklandığı config/schema.py'de).
 """
-from app.config.schema import REFERENCE_FIELDS, AppSettings
+from app.config.schema import AppSettings
 from app.core.qt import QCheckBox, QSpinBox, QWidget, Signal
 from app.core.tasks import TaskRunner
 from app.integrations.satta.api import api_key_from_settings, store_api_key
@@ -18,7 +18,6 @@ from app.ui import strings
 from app.ui.components import (
     FormGroup,
     button,
-    combo,
     flash_feedback,
     hbox,
     label,
@@ -29,7 +28,6 @@ from app.ui.components import (
     text_field,
     vbox,
 )
-from app.ui.components.inputs import select_combo_data
 from app.ui.theme import TOKENS
 
 S = strings.Settings
@@ -98,13 +96,6 @@ class SettingsPage(QWidget):
         self.logo_password = user.add_row(S.LOGO_PASSWORD, password_field(S.LOGO_PASSWORD_PLACEHOLDER))
         column.addWidget(user)
 
-        rules = FormGroup(S.RULES_GROUP, hint=S.SHARED_HINT)
-        self.reference_field = rules.add_row(
-            S.REFERENCE_FIELD, combo((S.REFERENCE_FIELD_LABELS.get(name, name), name) for name in REFERENCE_FIELDS)
-        )
-        rules.add_widget(label(S.REFERENCE_FIELD_HINT, "hint"))
-        column.addWidget(rules)
-
         self.logo_test_button = button(S.LOGO_TEST, "secondary")
         column.addWidget(self.logo_test_button)
         return column
@@ -129,7 +120,6 @@ class SettingsPage(QWidget):
             self.logo_use_demo.setChecked(s.logo_sql.use_demo)
             self.logo_user.setText(s.logo_user.logo_user)
             self.logo_password.setText(s.logo_user.logo_password)
-            select_combo_data(self.reference_field, s.rules.reference_field)
             self._update_satta_button()
         finally:
             self._loading = False
@@ -151,7 +141,6 @@ class SettingsPage(QWidget):
         s.logo_sql.use_demo = self.logo_use_demo.isChecked()
         s.logo_user.logo_user = self.logo_user.text().strip()
         s.logo_user.logo_password = self.logo_password.text()
-        s.rules.reference_field = self.reference_field.currentData()
         return s
 
     # --- Kaydet -------------------------------------------------------------------

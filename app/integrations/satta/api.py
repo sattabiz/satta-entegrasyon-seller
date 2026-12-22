@@ -6,7 +6,6 @@ HTTP uygulaması arasında geçiş ayarlardaki "Satta test verisi" kutusuyla yap
 from typing import Callable, Dict, List, Optional
 
 from app.config.schema import SattaSettings
-from app.core.errors import ConfigurationError
 from app.domain.models import Order, SellProduct
 from app.integrations.satta import endpoints, mappers
 from app.integrations.satta.api_key import ApiKey
@@ -40,6 +39,14 @@ _LINE_HINTS = {
          "(siparişleri yenileyip kalemin ürününe bakın); ya da ürün aktif bir satış ürünü değildir.",
 }
 
+_ORDER_HINTS = {
+    400: "Uygulama Satta'ya sipariş bilgisini eksik gönderdi. Bu bir uygulama hatasıdır. " + SUPPORT,
+    403: "Satta hesabınızın siparişleri güncelleme yetkisi yok. Hesabın Satta'da "
+         "'sell_manager' veya 'hybrid_manager' rolünde olması gerekir; Satta yöneticinizle görüşün.",
+    404: "Sipariş Satta'da bulunamadı ya da firmanıza ait değil. Siparişleri yenileyip tekrar deneyin.",
+    422: "Satta Logo sipariş referansını kabul etmedi.",
+}
+
 try:  # Python 3.8: typing.Protocol mevcut
     from typing import Protocol
 except ImportError:  # pragma: no cover
@@ -57,7 +64,13 @@ class SattaSellerApi(Protocol):
         """Sipariş kalemini satış ürününe bağlar (kalemin seller_company_product_id'si)."""
         ...
 
-    def save_logo_order(self, order_id: int, logo_order_no: str, red_numbers: Dict[int, str]) -> None: ...
+    def save_red_no(self, line_id: int, red_no: str) -> None:
+        """Kalemin kırmızı numarasını yazar (products_proposal.mrp_ref_no)."""
+        ...
+
+    def save_logo_order_ref(self, order_id: int, logo_ref: str) -> None:
+        """Logo siparişinin LOGICALREF'ini siparişe yazar (order.seller_erp_order_no)."""
+        ...
 
 
 class HttpSattaSellerApi:
@@ -104,13 +117,25 @@ class HttpSattaSellerApi:
         )
         mappers.check_line_linked(payload, product_id, "PATCH {}".format(path))
 
-    def save_logo_order(self, order_id: int, logo_order_no: str, red_numbers: Dict[int, str]) -> None:
-        path = _require(endpoints.SAVE_LOGO_ORDER, "#150").format(order_id=order_id)
-        self._client.post(
+    def save_red_no(self, line_id: int, red_no: str) -> None:
+        path = endpoints.UPDATE_PRODUCTS_PROPOSAL.format(id=line_id)
+        payload = self._client.patch(
             path,
-            mappers.save_logo_order_body(order_id, logo_order_no, red_numbers),
-            action="Logo sipariş no ({}) Satta'daki {} numaralı siparişe kaydedilemedi".format(logo_order_no, order_id),
+            mappers.red_no_body(red_no),
+            action="Kırmızı numara ({}) Satta'daki {} numaralı kaleme yazılamadı".format(red_no, line_id),
+            hints=_LINE_HINTS,
         )
+        mappers.check_red_no_saved(payload, red_no, "PATCH {}".format(path))
+
+    def save_logo_order_ref(self, order_id: int, logo_ref: str) -> None:
+        path = endpoints.UPDATE_ORDER.format(id=order_id)
+        payload = self._client.patch(
+            path,
+            mappers.order_ref_body(logo_ref),
+            action="Logo sipariş referansı ({}) Satta'daki {} numaralı siparişe yazılamadı".format(logo_ref, order_id),
+            hints=_ORDER_HINTS,
+        )
+        mappers.check_order_ref_saved(payload, logo_ref, "PATCH {}".format(path))
 
 
 def _order_list_params(page: int) -> Dict[str, str]:
@@ -120,15 +145,6 @@ def _order_list_params(page: int) -> Dict[str, str]:
         "page": str(page),
         "per_page": str(endpoints.NEW_ORDERS_PER_PAGE),
     }
-
-
-def _require(path: Optional[str], issue: str) -> str:
-    if not path:
-        raise ConfigurationError(
-            "Bu Satta API'si henüz tanımlı değil (satta-ruby{}). "
-            "Ayarlardan 'Satta test verisi' açıkken çalışabilirsiniz.".format(issue)
-        )
-    return path
 
 
 def create_satta_api(
