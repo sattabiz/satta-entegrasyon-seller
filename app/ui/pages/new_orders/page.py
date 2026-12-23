@@ -110,31 +110,36 @@ class NewOrdersPage(QWidget):
         self._preset_customer(order)
 
     def _preset_customer(self, order: Optional[Order]) -> None:
-        """Siparişin cari koduyla (Satta customer.erp_id) Logo carisini bulur ve Geçmiş ürünler'de seçer."""
+        """Siparişin Logo carisini bulur ve Geçmiş ürünler'de seçer.
+
+        Önce cari koduyla (Satta customer.erp_id), bulunamazsa müşteri adıyla aranır.
+        """
         S = strings.Catalogue
         if order is None:
             self.catalogue.preset_customer(None)
             return
-        code = order.customer_code
-        if not code:
+        code, name = order.customer_code, order.customer_name
+        if not code and not name:
             self.catalogue.preset_customer(None, S.CUSTOMER_NO_CODE)
             return
-        self.catalogue.preset_customer(None, S.CUSTOMER_SEARCHING.format(code))
+        self.catalogue.preset_customer(None, S.CUSTOMER_SEARCHING.format(code or name))
 
-        def found(customer):
+        def found(result):
+            customer, by_name = result
             current = self.orders_panel.selected_order()
             if current is None or current.id != order.id:
                 return                      # katip bu arada başka siparişe geçti
             if customer is None:
-                self.catalogue.preset_customer(None, S.CUSTOMER_NOT_FOUND.format(code))
+                hint = S.CUSTOMER_NOT_FOUND.format(code) if code else S.CUSTOMER_NO_CODE
+                self.catalogue.preset_customer(None, hint)
             else:
-                self.catalogue.preset_customer(customer)
+                self.catalogue.preset_customer(customer, S.CUSTOMER_BY_NAME if by_name else "")
 
         def failed(error):
             self.catalogue.set_customer_hint("")
             show_error(self, error)
 
-        self._tasks.run(lambda: self._ctx.catalog.customer_by_code(code), found, failed)
+        self._tasks.run(lambda: self._ctx.catalog.customer_for_order(code, name), found, failed)
 
     # --- Katalog ------------------------------------------------------------------
     def _load_customers(self) -> None:
@@ -171,13 +176,22 @@ class NewOrdersPage(QWidget):
     def _match(self, item: Optional[CatalogItem]) -> None:
         """Katalogda tıklanan ürünü seçili kaleme eşler; Satta'ya henüz gitmez (_send_matches).
 
-        Kalem seçili değilse ya da kalem Satta'da zaten eşleşmişse tıklama yalnızca ürünü seçer.
+        Kalem seçili değilse tıklama yalnızca ürünü seçer. Satta'da zaten eşleşmiş kalem
+        için önce onay istenir; onaylanırsa yeni ürün eşleşmeyi değiştirmek üzere bekler.
         """
         M = strings.Match
         order, line = self.lines_panel.model.order, self.lines_panel.selected_line()
-        if order is None or line is None or item is None or order.is_sent or self._matching:
+        if order is None or item is None or order.is_sent or self._matching:
             return
-        if line.is_matched and not line.is_planned:
+        if line is None:
+            self.status_message.emit(M.SELECT_LINE)
+            return
+        if line.is_matched and not line.is_planned and line.erp_id != item.code:
+            current = "{} · {}".format(line.product_name, line.erp_id) if line.erp_id else line.product_name
+            if not ask(self, M.REMATCH_TITLE, M.REMATCH_TEXT.format(line.position, current, item.name, item.code)):
+                return
+        elif line.is_matched and not line.is_planned:
+            self.status_message.emit(M.ALREADY_MATCHED.format(line.position, item.name))
             return
         try:
             warning = self._ctx.orders.plan_match(order, line, item)

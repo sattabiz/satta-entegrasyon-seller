@@ -102,7 +102,7 @@ class OrderService:
                     line.stock_ticked = draft.stock_ticked
                 if not line.red_no:
                     line.red_no = draft.red_no
-                if draft.planned_item is not None and not order.is_sent and not line.is_stock and not line.is_matched:
+                if draft.planned_item is not None and not order.is_sent and not line.is_stock:
                     line.planned_item = draft.planned_item
         self.orders = orders
 
