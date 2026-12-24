@@ -4,8 +4,9 @@ Tüm ürünler ve müşteri listesi oturumda bir kez okunur; geçmiş ürünler 
 başına önbelleğe alınır. "Yenile" ile temizlenir (katip Logo'da yeni ürün açtığında).
 """
 import threading
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
+from app.domain.customer_match import customer_by_name
 from app.domain.models import CatalogItem, Customer
 from app.integrations.logo.catalog_repository import CatalogRepository
 
@@ -61,6 +62,14 @@ class CatalogService:
         with self._lock:
             self._by_code[code] = found
         return found
+
+    def customer_for_order(self, code: str, name: str) -> Tuple[Optional[Customer], bool]:
+        """Siparişin Logo carisi: önce cari koduyla, olmazsa müşteri adıyla. (cari, adla mı bulundu) döner."""
+        found = self.customer_by_code(code) if code.strip() else None
+        if found is not None:
+            return found, False
+        found = customer_by_name(name, self.customers())
+        return found, found is not None
 
     def order_fiche_no(self, logical_ref: int) -> str:
         return self._repository.order_fiche_no(logical_ref)

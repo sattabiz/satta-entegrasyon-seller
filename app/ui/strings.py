@@ -61,6 +61,7 @@ class Catalogue:
     CUSTOMER_SEARCHING = "Cari {} Logo'da aranıyor…"
     CUSTOMER_NO_CODE = "Satta'da bu müşterinin cari kodu yok; cariyi listeden seçin."
     CUSTOMER_NOT_FOUND = "Cari kodu {} Logo'da bulunamadı; cariyi listeden seçin."
+    CUSTOMER_BY_NAME = "Cari, müşteri adına göre seçildi; doğru olduğunu kontrol edin."
     CUSTOMER_NO_HISTORY = "Bu cariye daha önce sipariş geçilmemiş."
     ROW_CODE = "Kod {}"
     ROW_ORDER = "{} · Sipariş {} · Kırmızı no {}"
@@ -109,6 +110,14 @@ class Match:
     PLANNED = "{}. kalem '{}' ile eşleştirildi. Bitince 'Seçili Kalem(ler)i Eşleştir' ile Satta'ya gönderin."
     CLEARED = "{} eşleşme kaldırıldı."
     UNIT_TITLE = "Birim farkı"
+    SELECT_LINE = "Önce alttaki tablodan eşleştirilecek kalemi seçin."
+    ALREADY_MATCHED = "{}. kalem zaten '{}' ile eşleşmiş."
+    REMATCH_TITLE = "Eşleşme değiştirilsin mi?"
+    REMATCH_TEXT = (
+        "{}. kalem Satta'da zaten şu ürünle eşleşmiş:\n{}\n\n"
+        "Bu eşleşme '{} · {}' ile değiştirilsin mi?\n"
+        "(Satta'ya 'Seçili Kalemi Eşleştir' ile gönderilince değişir.)"
+    )
 
 
 class MatchSend:
