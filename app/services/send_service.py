@@ -2,7 +2,7 @@
 
 Sıra:
 1. Satta'dan sipariş taze okunur; başka katip göndermişse durulur.
-2. Logo kontrolleri: müşterinin carisi (Satta customer.erp_id = CLCARD.CODE) Logo'da
+2. Logo kontrolleri: müşterinin carisi (Satta client_erp_id = CLCARD.CODE) Logo'da
    aranır; kırmızı numaralar Doküman İzleme No alanına sığıyor mu bakılır.
 3. LogoBridge ile satış siparişi oluşturulur, yalnızca stok olmayan kalemlerle:
    tarih = Satta sipariş tarihi, Özel Kod = "P", cari kodu, her kalemde

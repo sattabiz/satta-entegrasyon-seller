@@ -3,7 +3,7 @@
 Veriler, GET /api/v2/seller_order_list_by_state yanıt şekliyle JSON olarak
 tutulur ve gerçek mapper'lardan geçirilir; böylece mapper'lar da stub ile
 birlikte sınanır. "stock_item" v2 yanıtında yok; demo akışı çalışsın diye
-burada duruyor. customer.erp_id Logo demo carilerinin kodlarıdır.
+burada duruyor. client_erp_id Logo demo carilerinin kodlarıdır.
 Durum, uygulama açık kaldığı sürece bellekte saklanır.
 """
 import copy
@@ -49,7 +49,8 @@ _SAMPLE_RESPONSE: Dict[str, Any] = {
     "orders": [
         {
             "id": 10482,
-            "customer": {"id": 3001, "name": "Müşteri A", "tax_id": "1234567001", "erp_id": "120.01.001"},
+            "customer": {"id": 3001, "name": "Müşteri A", "tax_id": "1234567001"},
+            "client_erp_id": "120.01.001",
             "state": "order_approved",
             "order_date": "2026-12-09T10:00:00.000+03:00",
             "seller_erp_order_no": None,
@@ -62,7 +63,8 @@ _SAMPLE_RESPONSE: Dict[str, Any] = {
         },
         {
             "id": 10479,
-            "customer": {"id": 3002, "name": "Müşteri B", "tax_id": "1234567002", "erp_id": "120.01.002"},
+            "customer": {"id": 3002, "name": "Müşteri B", "tax_id": "1234567002"},
+            "client_erp_id": "120.01.002",
             "state": "order_approved",
             "order_date": "2026-12-09T09:00:00.000+03:00",
             "seller_erp_order_no": None,
@@ -73,7 +75,8 @@ _SAMPLE_RESPONSE: Dict[str, Any] = {
         },
         {
             "id": 10471,
-            "customer": {"id": 3003, "name": "Müşteri C", "tax_id": "1234567003", "erp_id": None},
+            "customer": {"id": 3003, "name": "Müşteri C", "tax_id": "1234567003"},
+            "client_erp_id": None,
             "state": "order_approved",
             "order_date": "2026-12-08T15:00:00.000+03:00",
             "seller_erp_order_no": None,
@@ -84,7 +87,8 @@ _SAMPLE_RESPONSE: Dict[str, Any] = {
         },
         {
             "id": 10455,
-            "customer": {"id": 3001, "name": "Müşteri A", "tax_id": "1234567001", "erp_id": "120.01.001"},
+            "customer": {"id": 3001, "name": "Müşteri A", "tax_id": "1234567001"},
+            "client_erp_id": "120.01.001",
             "state": "order_approved",
             "order_date": "2026-12-05T11:00:00.000+03:00",
             "seller_erp_order_no": "SS-0931",
