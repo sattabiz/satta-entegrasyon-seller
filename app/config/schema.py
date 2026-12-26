@@ -3,6 +3,7 @@
 Her alanın metadata'sı nerede ve nasıl saklanacağını söyler:
 - scope="shared": %PROGRAMDATA% (bilgisayardaki tüm kullanıcılar için ortak)
 - scope="user":   %LOCALAPPDATA% (o Windows kullanıcısına özel; herkes kendi Logo hesabıyla girer)
+- scope="env":    dosyaya yazılmaz, dosyadan okunmaz; yalnızca ortam değişkeniyle açılır (geliştirme)
 - secret=True:    DPAPI ile şifrelenir (ortak alan makine, kişisel alan kullanıcı kapsamında)
 - env:            Bu ortam değişkeni tanımlıysa dosyadaki değerin yerine geçer
 """
@@ -10,6 +11,7 @@ from dataclasses import dataclass, field
 
 SHARED = "shared"
 USER = "user"
+ENV_ONLY = "env"
 
 
 def _f(default, scope: str, secret: bool = False, env: str = ""):
@@ -19,7 +21,8 @@ def _f(default, scope: str, secret: bool = False, env: str = ""):
 @dataclass
 class SattaSettings:
     base_url: str = _f("", SHARED, env="SATTA_BASE_URL")
-    use_stub: bool = _f(True, SHARED, env="SATTA_USE_STUB")
+    # Test verisi: ekranda ayarı yok. Eski sürümlerin dosyaya yazdığı değer de dikkate alınmaz.
+    use_stub: bool = _f(False, ENV_ONLY, env="SATTA_USE_STUB")
     email: str = _f("", USER, env="SATTA_EMAIL")
     password: str = _f("", USER, secret=True, env="SATTA_PASSWORD")
     # Satta API anahtarı (POST /api/v2/login). Anahtarın kendisi şifreli saklanır;
@@ -38,7 +41,7 @@ class LogoSqlSettings:
     odbc_driver: str = _f("SQL Server", SHARED, env="LOGO_ODBC_DRIVER")
     firm_no: int = _f(1, SHARED, env="LOGO_FIRM_NO")
     period_no: int = _f(1, SHARED, env="LOGO_PERIOD_NO")
-    use_demo: bool = _f(False, SHARED, env="LOGO_USE_DEMO")
+    use_demo: bool = _f(False, ENV_ONLY, env="LOGO_USE_DEMO")
 
     @property
     def is_configured(self) -> bool:

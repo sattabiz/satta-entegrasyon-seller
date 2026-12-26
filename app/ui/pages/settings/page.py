@@ -6,7 +6,7 @@ Herkes Logo'ya kendi hesabıyla girer: Logo kullanıcı/parola ve Satta hesabı 
 (hangi alanın nerede saklandığı config/schema.py'de).
 """
 from app.config.schema import AppSettings
-from app.core.qt import QCheckBox, QSpinBox, QWidget, Signal
+from app.core.qt import QSpinBox, QWidget, Signal
 from app.core.tasks import TaskRunner
 from app.integrations.satta.api import api_key_from_settings, store_api_key
 from app.integrations.satta.api_key import ApiKey
@@ -70,7 +70,6 @@ class SettingsPage(QWidget):
         self.satta_password = group.add_row(S.SATTA_PASSWORD, password_field(S.SATTA_PASSWORD_PLACEHOLDER))
         self.satta_api_key = group.add_row(S.SATTA_API_KEY, text_field(S.SATTA_API_KEY_PLACEHOLDER, read_only=True))
         self.satta_login_button = group.add_row("", button(S.SATTA_LOGIN, "secondary"))
-        self.satta_use_stub = group.add_widget(QCheckBox(S.SATTA_USE_STUB))
         group.add_widget(label(S.PERSONAL_HINT + ": " + S.SATTA_PERSONAL_FIELDS, "hint"))
         return group
 
@@ -88,7 +87,6 @@ class SettingsPage(QWidget):
         self.db_driver = database.add_row(S.DB_DRIVER, text_field("SQL Server"))
         self.firm_no = database.add_row(S.FIRM_NO, _spin(1, 999))
         self.period_no = database.add_row(S.PERIOD_NO, _spin(1, 99))
-        self.logo_use_demo = database.add_widget(QCheckBox(S.LOGO_USE_DEMO))
         column.addWidget(database)
 
         user = FormGroup(S.USER_GROUP, hint=S.PERSONAL_HINT)
@@ -109,7 +107,6 @@ class SettingsPage(QWidget):
             self.satta_email.setText(s.satta.email)
             self.satta_password.setText(s.satta.password)
             self._api_key = api_key_from_settings(s.satta)
-            self.satta_use_stub.setChecked(s.satta.use_stub)
             self.db_server.setText(s.logo_sql.server)
             self.db_name.setText(s.logo_sql.database)
             self.db_user.setText(s.logo_sql.db_username)
@@ -117,7 +114,6 @@ class SettingsPage(QWidget):
             self.db_driver.setText(s.logo_sql.odbc_driver)
             self.firm_no.setValue(s.logo_sql.firm_no)
             self.period_no.setValue(s.logo_sql.period_no)
-            self.logo_use_demo.setChecked(s.logo_sql.use_demo)
             self.logo_user.setText(s.logo_user.logo_user)
             self.logo_password.setText(s.logo_user.logo_password)
             self._update_satta_button()
@@ -130,7 +126,6 @@ class SettingsPage(QWidget):
         s.satta.email = self.satta_email.text().strip()
         s.satta.password = self.satta_password.text()
         store_api_key(s.satta, self._api_key)
-        s.satta.use_stub = self.satta_use_stub.isChecked()
         s.logo_sql.server = self.db_server.text().strip()
         s.logo_sql.database = self.db_name.text().strip()
         s.logo_sql.db_username = self.db_user.text().strip()
@@ -138,7 +133,7 @@ class SettingsPage(QWidget):
         s.logo_sql.odbc_driver = self.db_driver.text().strip() or "SQL Server"
         s.logo_sql.firm_no = self.firm_no.value()
         s.logo_sql.period_no = self.period_no.value()
-        s.logo_sql.use_demo = self.logo_use_demo.isChecked()
+        s.logo_sql.use_demo = self._ctx.settings.logo_sql.use_demo  # ekranda yok (LOGO_USE_DEMO)
         s.logo_user.logo_user = self.logo_user.text().strip()
         s.logo_user.logo_password = self.logo_password.text()
         return s

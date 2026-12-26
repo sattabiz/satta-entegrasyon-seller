@@ -1,6 +1,6 @@
 """Logo'ya erişim olmadan ekranı denemek için demo katalog ve demo bridge.
 
-Ayarlardaki "Logo demo verisi" kutusuyla açılır. Cari kodları Satta stub'ındaki
+LOGO_USE_DEMO=1 ortam değişkeniyle açılır. Cari kodları Satta stub'ındaki
 client_erp_id değerleriyle (120.01.001, 120.01.002, 120.01.003) uyumludur;
 120.01.003'ün geçmiş siparişi yoktur.
 """

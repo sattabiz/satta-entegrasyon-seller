@@ -157,7 +157,6 @@ class Settings:
     SATTA_API_KEY_NO_DATE = "{prefix}…"
     SATTA_LOGIN = "Satta'ya Giriş Yap"
     SATTA_RENEW_API_KEY = "Yeni Anahtar Al"
-    SATTA_USE_STUB = "Satta test verisi kullan (API'ler test ortamına çıkana kadar)"
     SATTA_LOGIN_MISSING = "Satta e-posta ve şifre alanlarını doldur."
     SATTA_LOGIN_OK = "Satta API anahtarı alındı ve kaydedildi.\n\n{}"
     SATTA_PERSONAL_FIELDS = "e-posta, şifre, API anahtarı"
@@ -183,7 +182,6 @@ class Settings:
     DB_DRIVER = "ODBC Sürücüsü"
     FIRM_NO = "Firma No"
     PERIOD_NO = "Dönem No"
-    LOGO_USE_DEMO = "Logo demo verisi kullan (Logo'ya bağlanmadan ekranı denemek için)"
 
     USER_GROUP = "Connector Kullanıcı Ayarları"
     LOGO_USER = "Logo Kullanıcı"
