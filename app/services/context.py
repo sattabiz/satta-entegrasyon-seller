@@ -13,7 +13,7 @@ from app.core.paths import bridge_executable
 from app.integrations.logo.bridge import LogoBridgeClient
 from app.integrations.logo.catalog_repository import SqlCatalogRepository
 from app.integrations.logo.demo import DemoCatalogRepository, DemoLogoOrderWriter
-from app.integrations.satta.api import create_satta_api, store_api_key
+from app.integrations.satta.api import api_key_from_settings, create_satta_api, store_api_key
 from app.integrations.satta.api_key import ApiKey
 from app.services.catalog_service import CatalogService
 from app.services.order_service import OrderService
@@ -47,6 +47,18 @@ class AppContext:
         self.catalog = CatalogService(build_catalog_repository(self.settings))
         self.orders = OrderService(satta_api, self.pending, self.catalog)
         self.sender = SendService(satta_api, self.catalog, build_logo_writer(self.settings), self.pending)
+
+    @property
+    def satta_ready(self) -> bool:
+        """Satta'ya bağlanacak bilgi girilmiş mi (geçerli anahtar ya da e-posta + şifre)."""
+        satta = self.settings.satta
+        has_login = bool(satta.email.strip() and satta.password)
+        return satta.use_stub or has_login or api_key_from_settings(satta).is_usable()
+
+    @property
+    def logo_ready(self) -> bool:
+        """Logo veritabanı bilgileri girilmiş mi."""
+        return self.settings.logo_sql.use_demo or self.settings.logo_sql.is_configured
 
     def _save_api_key(self, api_key: ApiKey) -> None:
         """Arka planda alınan yeni anahtarı kaydeder (bir sonraki açılışta yeniden giriş gerekmez)."""

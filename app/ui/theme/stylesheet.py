@@ -36,6 +36,11 @@ QFrame[role="strip"] {{
     border: none;
     border-bottom: 1px solid {c.border};
 }}
+QFrame[role="notice"] {{
+    background: {c.selection};
+    border: 1px solid {c.primary};
+    border-radius: {r.sm}px;
+}}
 QFrame[role="nav"] {{
     background: {c.chrome};
     border: none;

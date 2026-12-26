@@ -28,6 +28,15 @@ class Orders:
     PENDING_SUFFIX = " (Satta'ya yazılmayı bekliyor)"
 
 
+class Setup:
+    TITLE = "Başlamak için kurulumu tamamlayın"
+    SATTA_MISSING = "Satta: Siparişlerin listelenmesi için e-posta ve şifrenizle giriş yapın."
+    LOGO_MISSING = "Logo: Müşteri ve ürünlerin listelenmesi için SQL Server ve Database bilgilerini girin."
+    OPEN_SETTINGS = "Ayarlara Git"
+    SATTA_STATUS = "Siparişler, Satta bilgileri girilince listelenecek."
+    LOGO_HINT = "Logo bağlantısı ayarlanmadığı için müşteri ve ürünler listelenemiyor."
+
+
 class Lines:
     EMPTY_TITLE = "Sipariş seçilmedi"
     TITLE = "Sipariş {} · {}"

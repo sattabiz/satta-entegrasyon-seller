@@ -33,6 +33,7 @@ class MainWindow(QMainWindow):
 
         self.new_orders.status_message.connect(lambda text: self.statusBar().showMessage(text))
         self.settings.settings_saved.connect(self.new_orders.reload_after_settings)
+        self.new_orders.settings_requested.connect(self._settings_button.click)
         self.new_orders.refresh()
 
     def _build_nav(self) -> QFrame:
@@ -51,6 +52,7 @@ class MainWindow(QMainWindow):
             layout.addWidget(item)
             item.clicked.connect(lambda _checked=False, i=index, t=text: self._show_page(i, t))
             item.setChecked(index == 0)
+        self._settings_button = group.button(1)
         layout.addStretch(1)
         return nav
 

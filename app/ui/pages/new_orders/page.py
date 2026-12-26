@@ -21,11 +21,13 @@ from app.ui.components.steps_dialog import DONE, FAILED, RUNNING
 from app.ui.pages.new_orders.catalogue_panel import CataloguePanel
 from app.ui.pages.new_orders.lines_panel import LinesPanel
 from app.ui.pages.new_orders.orders_panel import OrdersPanel
+from app.ui.pages.new_orders.setup_notice import SetupNotice
 from app.ui.theme import TOKENS
 
 
 class NewOrdersPage(QWidget):
     status_message = Signal(str)
+    settings_requested = Signal()          # kurulum şeridindeki "Ayarlara Git"
 
     def __init__(self, context: AppContext, tasks: TaskRunner, parent=None):
         super().__init__(parent)
@@ -37,6 +39,7 @@ class NewOrdersPage(QWidget):
         self._sent_loaded = False              # eldeki liste gönderilmiş siparişleri de içeriyor mu
         self._refresh_no = 0                   # yalnızca son istenen listenin sonucu işlenir
 
+        self.setup_notice = SetupNotice()
         self.orders_panel = OrdersPanel()
         self.lines_panel = LinesPanel(
             on_stock=lambda line, ticked: self._ctx.orders.set_stock_ticked(line, ticked),
@@ -53,7 +56,11 @@ class NewOrdersPage(QWidget):
         main.addWidget(self.catalogue)
         main.setSizes([800, 360])
         main.setStretchFactor(0, 1)
-        vbox(self, margin=TOKENS.space.md).addWidget(main)
+        layout = vbox(self, margin=TOKENS.space.md)
+        layout.addWidget(self.setup_notice)
+        layout.addWidget(main, 1)
+
+        self.setup_notice.settings_requested.connect(self.settings_requested.emit)
 
         self.orders_panel.refresh_requested.connect(self._refresh_requested)
         self.orders_panel.status_changed.connect(self._status_changed)
@@ -69,10 +76,22 @@ class NewOrdersPage(QWidget):
 
     # --- Siparişler -------------------------------------------------------------
     def refresh(self) -> None:
-        """Siparişleri seçili Logo durumuna göre Satta'dan okur."""
+        """Siparişleri seçili Logo durumuna göre Satta'dan okur.
+
+        Bilgileri henüz girilmemiş taraf (yeni kurulum) aranmaz; hata penceresi yerine
+        kurulum şeridi gösterilir.
+        """
+        self.setup_notice.update_state(self._ctx.satta_ready, self._ctx.logo_ready)
+        if self._ctx.logo_ready and not self._customers_loaded:
+            self._load_customers()
         include_sent = self.orders_panel.wants_sent()
         self._refresh_no += 1
         refresh_no = self._refresh_no
+        if not self._ctx.satta_ready:
+            self._sent_loaded = False
+            self._orders_loaded([])
+            self.status_message.emit(strings.Setup.SATTA_STATUS)
+            return
         self.status_message.emit(strings.Orders.LOADING)
         self.orders_panel.set_busy(True)
 
@@ -90,8 +109,6 @@ class NewOrdersPage(QWidget):
                 self._orders_failed(error)
 
         self._tasks.run(work, loaded, failed)
-        if not self._customers_loaded:
-            self._load_customers()
 
     def _status_changed(self) -> None:
         """Gönderilmiş siparişler yalnızca istendiğinde okunur; eldeki liste yetiyorsa filtre yeterlidir."""
@@ -141,6 +158,9 @@ class NewOrdersPage(QWidget):
         if order is None:
             self.catalogue.preset_customer(None)
             return
+        if not self._ctx.logo_ready:
+            self.catalogue.preset_customer(None, strings.Setup.LOGO_HINT)
+            return
         code, name = order.customer_code, order.customer_name
         if not code and not name:
             self.catalogue.preset_customer(None, S.CUSTOMER_NO_CODE)
@@ -187,6 +207,9 @@ class NewOrdersPage(QWidget):
         self._tasks.run(lambda: self._ctx.catalog.past_items(customer_ref), loaded, lambda e: show_error(self, e))
 
     def _load_all_products(self) -> None:
+        if not self._ctx.logo_ready:
+            self.status_message.emit(strings.Setup.LOGO_HINT)
+            return
         self.status_message.emit(strings.Catalogue.LOADING)
 
         def loaded(items):
