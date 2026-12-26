@@ -40,7 +40,7 @@ class Setup:
 class Lines:
     EMPTY_TITLE = "Sipariş seçilmedi"
     TITLE = "Sipariş {} · {}"
-    SEND = "Logo'ya Gönder"
+    SEND = "Siparişi Logo'ya Gönder"
     SENT_BADGE = "Logo: {}"
     COL_ITEM = "Kalem"
     COL_PRODUCT = "Ürün"
@@ -65,6 +65,7 @@ class Catalogue:
     SEARCH_PLACEHOLDER = "Ara…"
     MATCH_ONE = "Seçili Kalemi Eşleştir"
     MATCH_MANY = "Seçili Kalemleri Eşleştir ({})"
+    MATCH_DISABLED = "Önce alttaki tablodan bir kalem seçin, sonra listeden ürüne tıklayın."
     CLEAR_MATCHES = "Eşleşmeleri Kaldır"
     CUSTOMER_NONE = "(müşteri seçin)"
     CUSTOMER_NO_ORDER = "(önce sipariş seçin)"
@@ -82,7 +83,7 @@ class Catalogue:
 
 
 class Send:
-    CONFIRM_TITLE = "Logo'ya Gönder"
+    CONFIRM_TITLE = "Siparişi Logo'ya Gönder"
     CONFIRM_TEXT = (
         "Sipariş {} Logo'ya gönderilecek.\n\nLogo'ya gidecek kalem: {}\nStok kalemi (gönderilmez): {}\n"
         "Özel Kod: {}\nDoküman İzleme No: {}"

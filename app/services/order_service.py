@@ -116,6 +116,8 @@ class OrderService:
         line.stock_ticked = ticked
         if ticked:
             line.red_no = ""
+            line.planned_item = None                     # stok kalemi eşleştirilmez; bekleyen seçim kalkar
+            self._draft(line).planned_item = None
         self._draft(line).stock_ticked = ticked
         self._draft(line).red_no = line.red_no
         return True

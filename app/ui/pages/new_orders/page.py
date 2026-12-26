@@ -67,7 +67,7 @@ class NewOrdersPage(QWidget):
         self.orders_panel.order_selected.connect(self._order_selected)
         self.lines_panel.send_requested.connect(self._send)
         self.lines_panel.line_selected.connect(lambda _line: self._update_pairing())
-        self.lines_panel.lines_edited.connect(lambda order: self.orders_panel.refresh_order(order.id))
+        self.lines_panel.lines_edited.connect(self._lines_edited)
         self.catalogue.customer_changed.connect(self._load_past_items)
         self.catalogue.all_products_needed.connect(self._load_all_products)
         self.catalogue.item_picked.connect(self._match)
@@ -217,6 +217,10 @@ class NewOrdersPage(QWidget):
             self.status_message.emit("")
 
         self._tasks.run(self._ctx.catalog.all_products, loaded, lambda e: show_error(self, e))
+
+    def _lines_edited(self, order: Order) -> None:
+        self.orders_panel.refresh_order(order.id)
+        self._update_pairing()                 # stok işareti bekleyen eşleşmeyi kaldırmış olabilir
 
     # --- Eşleştirme -------------------------------------------------------------
     def _match(self, item: Optional[CatalogItem]) -> None:
