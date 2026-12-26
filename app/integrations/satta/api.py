@@ -1,7 +1,7 @@
 """Satta satıcı API sözleşmesi ve gerçek (HTTP) uygulaması.
 
 Servisler yalnızca SattaSellerApi arayüzünü bilir. Stub (test verisi) ile
-HTTP uygulaması arasında geçiş ayarlardaki "Satta test verisi" kutusuyla yapılır.
+HTTP uygulaması arasında geçiş SATTA_USE_STUB ortam değişkeniyle yapılır.
 """
 from typing import Callable, Dict, List, Optional
 

@@ -36,6 +36,11 @@ QFrame[role="strip"] {{
     border: none;
     border-bottom: 1px solid {c.border};
 }}
+QFrame[role="notice"] {{
+    background: {c.selection};
+    border: 1px solid {c.primary};
+    border-radius: {r.sm}px;
+}}
 QFrame[role="nav"] {{
     background: {c.chrome};
     border: none;
@@ -108,6 +113,7 @@ QLineEdit, QComboBox, QSpinBox {{
 }}
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{ border-color: {c.primary}; }}
 QLineEdit:read-only {{ background: {c.surface_muted}; color: {c.text_secondary}; }}
+QComboBox:disabled {{ background: {c.surface_muted}; color: {c.text_muted}; border-color: {c.border}; }}
 QComboBox QAbstractItemView {{ selection-background-color: {c.selection}; selection-color: {c.text}; }}
 QCheckBox {{ spacing: {s.sm}px; }}
 

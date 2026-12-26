@@ -14,7 +14,7 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from app.config.schema import SHARED, USER, AppSettings
+from app.config.schema import ENV_ONLY, SHARED, USER, AppSettings
 from app.core import secrets
 from app.core.paths import ensure_dir, shared_data_dir, user_data_dir
 
@@ -36,7 +36,7 @@ class SettingsStore:
         for section_name, section in self._sections(settings):
             for spec in fields(section):
                 meta = spec.metadata
-                stored = raw[meta["scope"]].get(section_name, {}).get(spec.name)
+                stored = raw.get(meta["scope"], {}).get(section_name, {}).get(spec.name)
                 value = self._env_value(meta.get("env"), spec.default)
                 if value is None and stored is not None:
                     value = secrets.unprotect(stored) if meta.get("secret") else stored
@@ -49,6 +49,8 @@ class SettingsStore:
         for section_name, section in self._sections(settings):
             for spec in fields(section):
                 meta = spec.metadata
+                if meta["scope"] == ENV_ONLY:
+                    continue
                 value = getattr(section, spec.name)
                 if meta.get("secret"):
                     value = secrets.protect(str(value or ""), machine_scope=meta["scope"] == SHARED)

@@ -104,13 +104,22 @@ class CataloguePanel(QFrame):
         for tab in (self.past, self.all):
             tab.item_clicked.connect(self.item_picked.emit)
         self.set_match_state(0, busy=False)
+        self.set_customer_enabled(False)
+
+    def set_customer_enabled(self, enabled: bool) -> None:
+        """Müşteri seçimi yalnızca bir sipariş seçiliyken açıktır."""
+        self.past.customer.setEnabled(enabled)
+        self.past.customer.setItemText(0, self._no_customer_text())
+
+    def _no_customer_text(self) -> str:
+        return S.CUSTOMER_NONE if self.past.customer.isEnabled() else S.CUSTOMER_NO_ORDER
 
     def set_customers(self, customers: List[Customer]) -> None:
         current = self.current_customer_ref()
         combo = self.past.customer
         combo.blockSignals(True)
         combo.clear()
-        combo.addItem(S.CUSTOMER_NONE, None)
+        combo.addItem(self._no_customer_text(), None)
         for customer in customers:
             self._add_customer_item(customer)
         select_combo_data(combo, current)
@@ -152,10 +161,14 @@ class CataloguePanel(QFrame):
         return self.all.model.rowCount() > 0
 
     def set_match_state(self, planned_count: int, busy: bool) -> None:
-        """Buton metni ve durumları: 1 eşleşme -> 'Seçili Kalemi', 2+ -> 'Seçili Kalemleri Eşleştir (n)'."""
+        """Buton metni ve durumları: 1 eşleşme -> 'Seçili Kalemi', 2+ -> 'Seçili Kalemleri Eşleştir (n)'.
+
+        Gönderilecek eşleşme yoksa buton kapalıdır; nedeni ipucunda yazar.
+        """
         text = S.MATCH_MANY.format(planned_count) if planned_count > 1 else S.MATCH_ONE
         self.match_button.setText(text)
-        self.match_button.setEnabled(not busy)
+        self.match_button.setEnabled(planned_count > 0 and not busy)
+        self.match_button.setToolTip("" if planned_count else S.MATCH_DISABLED)
         self.clear_button.setVisible(planned_count > 0)   # yalnızca eşleşme varken görünür
         self.clear_button.setEnabled(not busy)
 

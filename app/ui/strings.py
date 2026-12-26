@@ -28,10 +28,19 @@ class Orders:
     PENDING_SUFFIX = " (Satta'ya yazılmayı bekliyor)"
 
 
+class Setup:
+    TITLE = "Başlamak için kurulumu tamamlayın"
+    SATTA_MISSING = "Satta: Siparişlerin listelenmesi için e-posta ve şifrenizle giriş yapın."
+    LOGO_MISSING = "Logo: Müşteri ve ürünlerin listelenmesi için SQL Server ve Database bilgilerini girin."
+    OPEN_SETTINGS = "Ayarlara Git"
+    SATTA_STATUS = "Siparişler, Satta bilgileri girilince listelenecek."
+    LOGO_HINT = "Logo bağlantısı ayarlanmadığı için müşteri ve ürünler listelenemiyor."
+
+
 class Lines:
     EMPTY_TITLE = "Sipariş seçilmedi"
     TITLE = "Sipariş {} · {}"
-    SEND = "Logo'ya Gönder"
+    SEND = "Siparişi Logo'ya Gönder"
     SENT_BADGE = "Logo: {}"
     COL_ITEM = "Kalem"
     COL_PRODUCT = "Ürün"
@@ -56,8 +65,10 @@ class Catalogue:
     SEARCH_PLACEHOLDER = "Ara…"
     MATCH_ONE = "Seçili Kalemi Eşleştir"
     MATCH_MANY = "Seçili Kalemleri Eşleştir ({})"
+    MATCH_DISABLED = "Önce alttaki tablodan bir kalem seçin, sonra listeden ürüne tıklayın."
     CLEAR_MATCHES = "Eşleşmeleri Kaldır"
     CUSTOMER_NONE = "(müşteri seçin)"
+    CUSTOMER_NO_ORDER = "(önce sipariş seçin)"
     CUSTOMER_SEARCHING = "Cari {} Logo'da aranıyor…"
     CUSTOMER_NO_CODE = "Satta'da bu müşterinin cari kodu yok; cariyi listeden seçin."
     CUSTOMER_NOT_FOUND = "Cari kodu {} Logo'da bulunamadı; cariyi listeden seçin."
@@ -72,7 +83,7 @@ class Catalogue:
 
 
 class Send:
-    CONFIRM_TITLE = "Logo'ya Gönder"
+    CONFIRM_TITLE = "Siparişi Logo'ya Gönder"
     CONFIRM_TEXT = (
         "Sipariş {} Logo'ya gönderilecek.\n\nLogo'ya gidecek kalem: {}\nStok kalemi (gönderilmez): {}\n"
         "Özel Kod: {}\nDoküman İzleme No: {}"
@@ -156,7 +167,6 @@ class Settings:
     SATTA_API_KEY_NO_DATE = "{prefix}…"
     SATTA_LOGIN = "Satta'ya Giriş Yap"
     SATTA_RENEW_API_KEY = "Yeni Anahtar Al"
-    SATTA_USE_STUB = "Satta test verisi kullan (API'ler test ortamına çıkana kadar)"
     SATTA_LOGIN_MISSING = "Satta e-posta ve şifre alanlarını doldur."
     SATTA_LOGIN_OK = "Satta API anahtarı alındı ve kaydedildi.\n\n{}"
     SATTA_PERSONAL_FIELDS = "e-posta, şifre, API anahtarı"
@@ -182,7 +192,6 @@ class Settings:
     DB_DRIVER = "ODBC Sürücüsü"
     FIRM_NO = "Firma No"
     PERIOD_NO = "Dönem No"
-    LOGO_USE_DEMO = "Logo demo verisi kullan (Logo'ya bağlanmadan ekranı denemek için)"
 
     USER_GROUP = "Connector Kullanıcı Ayarları"
     LOGO_USER = "Logo Kullanıcı"
