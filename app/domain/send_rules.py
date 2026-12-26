@@ -62,7 +62,7 @@ def check_order(order: Order) -> SendCheck:
 
     if not order.customer_code:
         check.errors.append(
-            "Müşterinin Logo cari kodu yok. Satta'da müşteriye cari kodu (erp_id, örn. 120.01.023) girilmeli."
+            "Müşterinin Logo cari kodu yok. Satta'da müşterinin cari kodu (client_erp_id, örn. 120.01.023) girilmeli."
         )
 
     if order.logo_lines and order.order_date is None:

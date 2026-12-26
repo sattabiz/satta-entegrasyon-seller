@@ -3,6 +3,7 @@
 Satta'daki alan adları sadece bu dosyada geçer. API dokümanı geldiğinde alan
 adları ve gövde şekilleri burada güncellenir; ekranlar ve servisler etkilenmez.
 Sipariş listesi: GET /api/v2/seller_order_list_by_state dokümanına göre.
+Müşterinin Logo cari kodu: client_erp_id.
 Kalem ve sipariş güncelleme: PATCH /api/v2/products_proposals/{id}, PATCH /api/v2/orders/{id}.
 
 Kalem şekli (gerçek v2 yanıtı):
@@ -31,8 +32,9 @@ PRODUCT_KEY = "company_product"
 LINE_KEY = "products_proposal"
 ORDER_KEY = "order"
 PRODUCT_SIDE_SELL = "sell"
-# Müşterinin Logo cari kodu (CLCARD.CODE, örn. 120.01.023): customer.erp_id
-CUSTOMER_CODE_KEYS = ("erp_id", "erp_code")
+# Müşterinin Logo cari kodu (CLCARD.CODE, örn. 120.01.023): client_erp_id.
+# Sipariş düzeyinde okunur; yoksa customer{} içinde aranır.
+CUSTOMER_CODE_KEY = "client_erp_id"
 LINE_PRODUCT_KEY = "product"                     # müşterinin istediği ürün
 LINE_SELLER_PRODUCT_KEY = "seller_company_product"  # eşleşen satıcı ürünü (yoksa null)
 
@@ -66,7 +68,7 @@ def order_from_json(data: Dict[str, Any], position: int = 1) -> Order:
         order_no=_text(data.get("order_no") or data.get("id")),
         customer_name=_text(customer.get("name") or data.get("customer_company_name")),
         order_date=_date(data.get("order_date")),
-        customer_code=_first_text(customer, CUSTOMER_CODE_KEYS),
+        customer_code=_text(data.get(CUSTOMER_CODE_KEY) or customer.get(CUSTOMER_CODE_KEY)),
         logo_order_no=_text(data.get("seller_erp_order_no")),
         lines=lines,
     )

@@ -74,7 +74,7 @@ ORDER BY C.DEFINITION_
 
 
 def customer_by_code_query(tables: LogoTables) -> str:
-    """Satta'daki cari kodu (customer.erp_id) ile Logo carisi."""
+    """Satta'daki cari kodu (client_erp_id) ile Logo carisi."""
     return "SELECT LOGICALREF AS ref, CODE AS code, DEFINITION_ AS name FROM {} WITH (NOLOCK) WHERE CODE = ?".format(
         tables.clcard
     )

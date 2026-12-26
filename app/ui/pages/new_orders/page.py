@@ -112,7 +112,7 @@ class NewOrdersPage(QWidget):
     def _preset_customer(self, order: Optional[Order]) -> None:
         """Siparişin Logo carisini bulur ve Geçmiş ürünler'de seçer.
 
-        Önce cari koduyla (Satta customer.erp_id), bulunamazsa müşteri adıyla aranır.
+        Önce cari koduyla (Satta client_erp_id), bulunamazsa müşteri adıyla aranır.
         """
         S = strings.Catalogue
         if order is None:

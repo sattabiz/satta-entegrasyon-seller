@@ -94,7 +94,7 @@ class Order:
     order_no: str
     customer_name: str
     order_date: Optional[date]
-    customer_code: str = ""                       # müşterinin Logo cari kodu (CLCARD.CODE), Satta customer.erp_id
+    customer_code: str = ""                       # müşterinin Logo cari kodu (CLCARD.CODE), Satta client_erp_id
     logo_order_no: str = ""                       # seller_erp_order_no (Logo LOGICALREF); boşsa "Logo'ya gönderilmedi"
     lines: List[OrderLine] = field(default_factory=list)
 
