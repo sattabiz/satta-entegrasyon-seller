@@ -108,6 +108,7 @@ QLineEdit, QComboBox, QSpinBox {{
 }}
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{ border-color: {c.primary}; }}
 QLineEdit:read-only {{ background: {c.surface_muted}; color: {c.text_secondary}; }}
+QComboBox:disabled {{ background: {c.surface_muted}; color: {c.text_muted}; border-color: {c.border}; }}
 QComboBox QAbstractItemView {{ selection-background-color: {c.selection}; selection-color: {c.text}; }}
 QCheckBox {{ spacing: {s.sm}px; }}
 

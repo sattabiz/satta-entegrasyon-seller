@@ -58,6 +58,7 @@ class Catalogue:
     MATCH_MANY = "Seçili Kalemleri Eşleştir ({})"
     CLEAR_MATCHES = "Eşleşmeleri Kaldır"
     CUSTOMER_NONE = "(müşteri seçin)"
+    CUSTOMER_NO_ORDER = "(önce sipariş seçin)"
     CUSTOMER_SEARCHING = "Cari {} Logo'da aranıyor…"
     CUSTOMER_NO_CODE = "Satta'da bu müşterinin cari kodu yok; cariyi listeden seçin."
     CUSTOMER_NOT_FOUND = "Cari kodu {} Logo'da bulunamadı; cariyi listeden seçin."

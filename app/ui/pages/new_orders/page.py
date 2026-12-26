@@ -129,6 +129,7 @@ class NewOrdersPage(QWidget):
 
     def _order_selected(self, order: Optional[Order]) -> None:
         self.lines_panel.set_order(order)
+        self.catalogue.set_customer_enabled(order is not None)
         self._preset_customer(order)
 
     def _preset_customer(self, order: Optional[Order]) -> None:
