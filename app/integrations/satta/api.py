@@ -54,7 +54,9 @@ except ImportError:  # pragma: no cover
 
 
 class SattaSellerApi(Protocol):
-    def list_new_orders(self) -> List[Order]: ...
+    def list_new_orders(self, include_sent: bool = False) -> List[Order]:
+        """include_sent: Logo'ya gönderilmiş (seller_erp_order_no dolu) siparişler de gelsin."""
+        ...
 
     def create_sell_product(self, product: SellProduct) -> int:
         """Satış ürününü oluşturur; aynı erp_id ile varsa mevcut ürünün id'sini döner."""
@@ -77,13 +79,13 @@ class HttpSattaSellerApi:
     def __init__(self, client: SattaHttpClient):
         self._client = client
 
-    def list_new_orders(self) -> List[Order]:
+    def list_new_orders(self, include_sent: bool = False) -> List[Order]:
         """Tüm sayfaları okur. Okuma sırasında liste değişmediği için sayfa sayfa ilerlemek yeterli."""
         orders: List[Order] = []
         seen = set()
         for page in range(1, endpoints.NEW_ORDERS_MAX_PAGES + 1):
             payload = self._client.get(
-                endpoints.NEW_ORDERS, _order_list_params(page), action=ORDER_LIST_ACTION, hints=_ORDER_LIST_HINTS
+                endpoints.NEW_ORDERS, _order_list_params(page, include_sent), action=ORDER_LIST_ACTION, hints=_ORDER_LIST_HINTS
             )
             batch = mappers.orders_from_response(payload)
             for order in batch:
@@ -138,10 +140,10 @@ class HttpSattaSellerApi:
         mappers.check_order_ref_saved(payload, logo_ref, "PATCH {}".format(path))
 
 
-def _order_list_params(page: int) -> Dict[str, str]:
+def _order_list_params(page: int, include_sent: bool) -> Dict[str, str]:
     return {
         "state": endpoints.NEW_ORDERS_STATE,
-        "include_all": "true" if endpoints.NEW_ORDERS_INCLUDE_ALL else "false",
+        "include_all": "true" if include_sent else "false",
         "page": str(page),
         "per_page": str(endpoints.NEW_ORDERS_PER_PAGE),
     }

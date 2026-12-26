@@ -62,8 +62,8 @@ class OrderService:
         self.orders: List[Order] = []
 
     # --- Liste ----------------------------------------------------------------
-    def fetch_orders(self) -> List[Order]:
-        orders = self._api.list_new_orders()
+    def fetch_orders(self, include_sent: bool = False) -> List[Order]:
+        orders = self._api.list_new_orders(include_sent)
         pending = {item["order_id"]: item["logo_order_no"] for item in self._pending.all()}  # yeniden gönderimi engeller
         for order in orders:
             if not order.is_sent and order.id in pending:
