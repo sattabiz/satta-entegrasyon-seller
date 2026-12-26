@@ -5,7 +5,7 @@ from app.core.qt import QModelIndex, QTableView, Signal
 from app.domain.models import Order
 from app.ui import strings
 from app.ui.components import Panel, SearchField, button, combo, configure_table, hbox, label
-from app.ui.models.orders_model import STATUS_OPTIONS, OrdersFilterProxy, OrdersTableModel
+from app.ui.models.orders_model import STATUS_NOT_SENT, STATUS_OPTIONS, OrdersFilterProxy, OrdersTableModel
 from app.ui.models.roles import OBJECT_ROLE
 
 S = strings.Orders
@@ -15,6 +15,7 @@ COLUMN_WIDTHS = (100, 0, 100, 70, 100, 140)
 class OrdersPanel(Panel):
     order_selected = Signal(object)        # Order veya None
     refresh_requested = Signal()
+    status_changed = Signal()              # Logo durumu seçimi değişti
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -36,7 +37,7 @@ class OrdersPanel(Panel):
         self.body.addWidget(self.table)
 
         self.search.search_changed.connect(self._filter_changed)
-        self.status.currentIndexChanged.connect(lambda _i: self._filter_changed())
+        self.status.currentIndexChanged.connect(lambda _i: self._status_changed())
         self.refresh_button.clicked.connect(self.refresh_requested.emit)
         self.table.selectionModel().currentRowChanged.connect(lambda current, _prev: self._emit_selection())
 
@@ -44,6 +45,10 @@ class OrdersPanel(Panel):
         selected = self.selected_order()
         self.model.set_orders(orders, pending_ids)
         self.select_order(selected.id if selected else None)
+
+    def wants_sent(self) -> bool:
+        """Seçili Logo durumu gönderilmiş siparişleri de gerektiriyor mu ("gönderildi" ya da "Tümü")."""
+        return self.status.currentData() != STATUS_NOT_SENT
 
     def selected_order(self) -> Optional[Order]:
         index = self.table.currentIndex()
@@ -65,6 +70,10 @@ class OrdersPanel(Panel):
 
     def set_busy(self, busy: bool) -> None:
         self.refresh_button.setEnabled(not busy)
+
+    def _status_changed(self) -> None:
+        self._filter_changed()
+        self.status_changed.emit()
 
     def _filter_changed(self) -> None:
         self.proxy.set_search(self.search.text())

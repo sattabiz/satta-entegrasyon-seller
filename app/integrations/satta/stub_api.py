@@ -108,10 +108,10 @@ class StubSattaSellerApi:
         self._ids = itertools.count(900)
         self._lock = threading.Lock()
 
-    def list_new_orders(self) -> List[Order]:
-        """include_all=false gibi: Logo sipariş no'su kaydedilmiş siparişler gelmez."""
+    def list_new_orders(self, include_sent: bool = False) -> List[Order]:
+        """include_all gibi: False ise Logo sipariş no'su kaydedilmiş siparişler gelmez."""
         with self._lock:
-            orders = [order for order in self._data["orders"] if not order.get("seller_erp_order_no")]
+            orders = [order for order in self._data["orders"] if include_sent or not order.get("seller_erp_order_no")]
             payload = {
                 "pagination": {"page": 1, "per_page": 100, "total_pages": 1, "total_count": len(orders)},
                 "orders": copy.deepcopy(orders),

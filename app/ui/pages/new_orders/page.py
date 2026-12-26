@@ -34,6 +34,8 @@ class NewOrdersPage(QWidget):
         self._tasks = tasks
         self._customers_loaded = False
         self._matching = False
+        self._sent_loaded = False              # eldeki liste gönderilmiş siparişleri de içeriyor mu
+        self._refresh_no = 0                   # yalnızca son istenen listenin sonucu işlenir
 
         self.orders_panel = OrdersPanel()
         self.lines_panel = LinesPanel(
@@ -54,6 +56,7 @@ class NewOrdersPage(QWidget):
         vbox(self, margin=TOKENS.space.md).addWidget(main)
 
         self.orders_panel.refresh_requested.connect(self._refresh_requested)
+        self.orders_panel.status_changed.connect(self._status_changed)
         self.orders_panel.order_selected.connect(self._order_selected)
         self.lines_panel.send_requested.connect(self._send)
         self.lines_panel.line_selected.connect(lambda _line: self._update_pairing())
@@ -66,16 +69,34 @@ class NewOrdersPage(QWidget):
 
     # --- Siparişler -------------------------------------------------------------
     def refresh(self) -> None:
+        """Siparişleri seçili Logo durumuna göre Satta'dan okur."""
+        include_sent = self.orders_panel.wants_sent()
+        self._refresh_no += 1
+        refresh_no = self._refresh_no
         self.status_message.emit(strings.Orders.LOADING)
         self.orders_panel.set_busy(True)
 
         def work():
             self._ctx.sender.retry_pending()
-            return self._ctx.orders.fetch_orders()
+            return self._ctx.orders.fetch_orders(include_sent)
 
-        self._tasks.run(work, self._orders_loaded, self._orders_failed)
+        def loaded(orders):
+            if refresh_no == self._refresh_no:
+                self._sent_loaded = include_sent
+                self._orders_loaded(orders)
+
+        def failed(error):
+            if refresh_no == self._refresh_no:
+                self._orders_failed(error)
+
+        self._tasks.run(work, loaded, failed)
         if not self._customers_loaded:
             self._load_customers()
+
+    def _status_changed(self) -> None:
+        """Gönderilmiş siparişler yalnızca istendiğinde okunur; eldeki liste yetiyorsa filtre yeterlidir."""
+        if self.orders_panel.wants_sent() and not self._sent_loaded:
+            self.refresh()
 
     def _refresh_requested(self) -> None:
         """Yenile: siparişlerle birlikte Logo kataloğu da yeniden okunur (Logo'da açılan yeni ürünler)."""
@@ -88,6 +109,7 @@ class NewOrdersPage(QWidget):
             self._load_all_products()
 
     def reload_after_settings(self) -> None:
+        self._sent_loaded = False
         self._customers_loaded = False
         self.catalogue.set_all_items([])
         self.catalogue.set_past_items([])
