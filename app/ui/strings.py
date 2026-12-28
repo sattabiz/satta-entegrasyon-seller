@@ -1,5 +1,7 @@
 """Arayüzdeki tüm metinler. Ekran kodunda metin sabiti yazılmaz."""
 
+from versiyon import APP_DISPLAY_NAME
+
 
 class Nav:
     NEW_ORDERS = "Yeni Siparişler"
@@ -7,7 +9,7 @@ class Nav:
 
 
 class Window:
-    TITLE = "Satta–Logo Entegrasyon"
+    TITLE = APP_DISPLAY_NAME
 
 
 class Orders:

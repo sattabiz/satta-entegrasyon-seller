@@ -1,5 +1,5 @@
 APP_NAME = "SattaEntegrasyonSeller"
-APP_DISPLAY_NAME = "Satta Entegrasyon - Satıcı"
+APP_DISPLAY_NAME = "Satta Entegrasyon - Seller"
 APP_VERSION = "0.1.0"
 APP_PUBLISHER = "Satta"
 
