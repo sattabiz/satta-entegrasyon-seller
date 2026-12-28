@@ -46,8 +46,7 @@ class OrderLine:
     product_name: str = ""                        # eşleşen ürünün adı
     product_unit: str = ""                        # eşleşen ürünün birimi (Logo kataloğundan)
     seller_unit: str = ""                         # seller_company_product.unit: Logo siparişine giden birim
-    product_is_stock: bool = False                # company_product.stock_item
-    stock_ticked: bool = False                    # katip KPT satırını elle "Stok" işaretledi
+    is_stock: bool = False                        # Satta stok bilgisini henüz vermiyor; gelince mapper'da doldurulacak
     red_no: str = ""
     # Katibin katalogdan seçtiği ürün; "Eşleşmeleri Satta'ya Gönder" ile Satta'ya
     # yazılana kadar yalnızca uygulamada durur.
@@ -62,10 +61,6 @@ class OrderLine:
         return self.planned_item is not None
 
     @property
-    def is_stock(self) -> bool:
-        return self.product_is_stock or self.stock_ticked
-
-    @property
     def needs_match(self) -> bool:
         return not self.is_stock and not self.is_matched
 
@@ -73,11 +68,6 @@ class OrderLine:
     def goes_to_logo(self) -> bool:
         """Tip 1 kalem: stok değil, Logo siparişine girer."""
         return not self.is_stock
-
-    @property
-    def stock_editable(self) -> bool:
-        """Stok kutusunu katip sadece eşleşmemiş (KPT) kalemlerde değiştirebilir."""
-        return not self.is_matched
 
     @property
     def display_product(self) -> str:

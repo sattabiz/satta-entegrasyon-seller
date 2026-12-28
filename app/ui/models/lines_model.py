@@ -12,10 +12,10 @@ S = strings.Lines
 
 
 class LinesTableModel(QAbstractTableModel):
-    """Seçili siparişin kalemleri. Stok kutusu ve kırmızı no düzenlenebilir.
+    """Seçili siparişin kalemleri. Yalnızca kırmızı no düzenlenebilir.
 
-    Düzenlemeler servis fonksiyonlarına (on_stock / on_red_no) iletilir; kural
-    kontrolleri (hangi kalem düzenlenebilir) domain modelindedir.
+    Stok elle işaretlenmez; stok kalemlerinde (is_stock) yalnızca tik işareti görünür.
+    Kırmızı no düzenlemesi servis fonksiyonuna (on_red_no) iletilir.
 
     Eşleşme rengi (PAIR_COLOR_ROLE): seçili kalem ve katalogdan ürün seçilmiş
     (Satta'ya henüz gönderilmemiş) kalemler kendi renklerini alır.
@@ -26,13 +26,11 @@ class LinesTableModel(QAbstractTableModel):
 
     def __init__(
         self,
-        on_stock: Callable[[OrderLine, bool], bool],
         on_red_no: Callable[[OrderLine, str], bool],
         parent=None,
     ):
         super().__init__(parent)
         self._order: Optional[Order] = None
-        self._on_stock = on_stock
         self._on_red_no = on_red_no
         self._current_line_id: Optional[int] = None
 
@@ -84,8 +82,6 @@ class LinesTableModel(QAbstractTableModel):
         line = self.line_at(index.row())
         if line is None or self._order is None or self._order.is_sent:
             return base
-        if index.column() == self.COL_STOCK and line.stock_editable:
-            return base | Qt.ItemIsUserCheckable
         if index.column() == self.COL_RED_NO and not line.is_stock:
             return base | Qt.ItemIsEditable
         return base
@@ -99,8 +95,6 @@ class LinesTableModel(QAbstractTableModel):
             return line
         if role == PAIR_COLOR_ROLE:
             return self.pair_color(line)
-        if role == Qt.CheckStateRole and column == self.COL_STOCK:
-            return Qt.Checked if line.is_stock else Qt.Unchecked
         if role in (Qt.DisplayRole, Qt.EditRole):
             return self._display(line, column, role)
         if role == Qt.ForegroundRole and column == self.COL_RED_NO and line.is_stock:
@@ -111,14 +105,9 @@ class LinesTableModel(QAbstractTableModel):
 
     def setData(self, index, value, role=Qt.EditRole) -> bool:
         line = self.line_at(index.row())
-        if line is None:
+        if line is None or role != Qt.EditRole or index.column() != self.COL_RED_NO:
             return False
-        if role == Qt.CheckStateRole and index.column() == self.COL_STOCK:
-            changed = self._on_stock(line, _is_checked(value))
-        elif role == Qt.EditRole and index.column() == self.COL_RED_NO:
-            changed = self._on_red_no(line, str(value or ""))
-        else:
-            return False
+        changed = self._on_red_no(line, str(value or ""))
         if changed:
             self.dataChanged.emit(self.index(index.row(), 0), self.index(index.row(), len(self.COLUMNS) - 1))
         return changed
@@ -130,16 +119,10 @@ class LinesTableModel(QAbstractTableModel):
             return line.display_product
         if column == self.COL_QTY:
             return format_quantity(line.amount, line.unit)
+        if column == self.COL_STOCK:
+            return S.STOCK_MARK if line.is_stock else ""
         if column == self.COL_RED_NO:
             if line.is_stock:
                 return "" if role == Qt.EditRole else S.STOCK_PLACEHOLDER
             return line.red_no
         return ""
-
-
-def _is_checked(value) -> bool:
-    """PySide2 int, PySide6 Qt.CheckState gönderir."""
-    try:
-        return int(value) == int(Qt.Checked)
-    except TypeError:
-        return value == Qt.Checked

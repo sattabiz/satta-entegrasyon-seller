@@ -128,6 +128,7 @@ QTableView, QListView {{
 }}
 QTableView::item {{ padding: 0 {s.sm}px; border-bottom: 1px solid {c.border_subtle}; }}
 QTableView::item:selected, QListView::item:selected {{ background: {c.selection}; color: {c.text}; }}
+QTableView QLineEdit {{ min-height: 0; padding: 0 {s.xs}px; }}  /* hücre içi düzenleme kutusu */
 QHeaderView::section {{
     background: {c.header};
     border: none;

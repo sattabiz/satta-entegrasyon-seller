@@ -1,10 +1,10 @@
-"""Yeni Siparişler: listeleme, stok işareti, kırmızı numara ve eşleştirme.
+"""Yeni Siparişler: listeleme, kırmızı numara ve eşleştirme.
 
 Uzak çağrılar (fetch_orders, request_match) arka plan thread'inde çalışır ve
 paylaşılan durumu değiştirmez. Sonuçlar arayüz thread'inde adopt_orders /
 apply_match ile işlenir.
 
-Katibin girdiği stok işaretleri ve kırmızı numaralar Logo'ya gönderilene kadar
+Katibin girdiği kırmızı numaralar Logo'ya gönderilene kadar
 Satta'ya yazılmaz (Logo siparişi oluşunca SendService yazar); liste
 yenilendiğinde kaybolmasınlar diye burada taslak olarak saklanır.
 
@@ -35,7 +35,6 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class _Draft:
-    stock_ticked: bool = False
     red_no: str = ""
     planned_item: Optional[CatalogItem] = None
 
@@ -98,8 +97,6 @@ class OrderService:
                 draft = self._drafts.get(line.id)
                 if draft is None:
                     continue
-                if line.stock_editable:
-                    line.stock_ticked = draft.stock_ticked
                 if not line.red_no:
                     line.red_no = draft.red_no
                 if draft.planned_item is not None and not order.is_sent and not line.is_stock:
@@ -110,18 +107,6 @@ class OrderService:
         return next((order for order in self.orders if order.id == order_id), None)
 
     # --- Kalem düzenleme ------------------------------------------------------
-    def set_stock_ticked(self, line: OrderLine, ticked: bool) -> bool:
-        if not line.stock_editable:
-            return False
-        line.stock_ticked = ticked
-        if ticked:
-            line.red_no = ""
-            line.planned_item = None                     # stok kalemi eşleştirilmez; bekleyen seçim kalkar
-            self._draft(line).planned_item = None
-        self._draft(line).stock_ticked = ticked
-        self._draft(line).red_no = line.red_no
-        return True
-
     def set_red_no(self, line: OrderLine, red_no: str) -> bool:
         if line.is_stock:
             return False
@@ -224,4 +209,3 @@ def _set_matched(line: OrderLine, product_id: int, item: CatalogItem) -> None:
     line.product_name = item.name
     line.product_unit = item.unit
     line.seller_unit = item.unit                 # Satta ürünü bu birimle oluşturuldu
-    line.stock_ticked = False
