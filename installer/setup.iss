@@ -4,7 +4,8 @@
 ; Sürüm build betiğinin yazdığı version.iss'ten (versiyon.py) gelir.
 ; Güncelleyici bu dosyaları /VERYSILENT /SUPPRESSMSGBOXES /FORCECLOSEAPPLICATIONS ile çalıştırır.
 
-#define MyAppName "Satta Entegrasyon - Satıcı"
+#define MyAppName "Satta Entegrasyon - Seller"
+#define MyOldAppName "Satta Entegrasyon - Satıcı"
 #define MyAppPublisher "Satta"
 
 #if FileExists("version.iss")
@@ -63,6 +64,9 @@ Source: "..\dist\{#MyBuildName}\*"; DestDir: "{app}"; Flags: ignoreversion recur
 [InstallDelete]
 ; Eski sürümden kalan bridge dosyaları yenisiyle karışmasın.
 Type: filesandordirs; Name: "{app}\_internal\bridge"
+; Eski adla oluşturulmuş kısayollar yenisinin yanında kalmasın.
+Type: files; Name: "{commondesktop}\{#MyOldAppName}.lnk"
+Type: files; Name: "{group}\{#MyOldAppName}.lnk"
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
