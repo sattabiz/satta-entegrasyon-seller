@@ -42,7 +42,6 @@ class NewOrdersPage(QWidget):
         self.setup_notice = SetupNotice()
         self.orders_panel = OrdersPanel()
         self.lines_panel = LinesPanel(
-            on_stock=lambda line, ticked: self._ctx.orders.set_stock_ticked(line, ticked),
             on_red_no=lambda line, red_no: self._ctx.orders.set_red_no(line, red_no),
         )
         self.catalogue = CataloguePanel()
@@ -220,7 +219,7 @@ class NewOrdersPage(QWidget):
 
     def _lines_edited(self, order: Order) -> None:
         self.orders_panel.refresh_order(order.id)
-        self._update_pairing()                 # stok işareti bekleyen eşleşmeyi kaldırmış olabilir
+        self._update_pairing()
 
     # --- Eşleştirme -------------------------------------------------------------
     def _match(self, item: Optional[CatalogItem]) -> None:

@@ -98,7 +98,6 @@ def line_from_json(data: Dict[str, Any], position: int, where: str = "Sipariş")
         # Katalogdaki Logo birimi (uyarı ve gösterim için); Logo siparişine seller_unit gider.
         product_unit=_text(data.get("product_unit")),
         seller_unit=_text(seller_product.get("unit")),
-        product_is_stock=bool(seller_product.get("stock_item") or data.get("stock_item")),
         red_no=_text(data.get("mrp_ref_no")),  # kırmızı numara
     )
 

@@ -2,8 +2,7 @@
 
 Veriler, GET /api/v2/seller_order_list_by_state yanıt şekliyle JSON olarak
 tutulur ve gerçek mapper'lardan geçirilir; böylece mapper'lar da stub ile
-birlikte sınanır. "stock_item" v2 yanıtında yok; demo akışı çalışsın diye
-burada duruyor. client_erp_id Logo demo carilerinin kodlarıdır.
+birlikte sınanır. client_erp_id Logo demo carilerinin kodlarıdır.
 Durum, uygulama açık kaldığı sürece bellekte saklanır.
 """
 import copy
@@ -39,10 +38,8 @@ def _line(line_id: int, name: str, amount: float, unit: str, category_id: int,
     return line
 
 
-def _seller_product(product_id: int, erp_id: str, name: str, unit: str, stock_item: bool = False) -> Dict[str, Any]:
-    # "stock_item" v2'de yok; demo akışı için.
-    return {"id": product_id, "erp_id": erp_id, "erp_code": "", "product_name": name, "unit": unit,
-            "stock_item": stock_item}
+def _seller_product(product_id: int, erp_id: str, name: str, unit: str) -> Dict[str, Any]:
+    return {"id": product_id, "erp_id": erp_id, "erp_code": "", "product_name": name, "unit": unit}
 
 
 _SAMPLE_RESPONSE: Dict[str, Any] = {
@@ -58,7 +55,7 @@ _SAMPLE_RESPONSE: Dict[str, Any] = {
                 _line(1, "Ürün X · 200 µm", 1200, "kg", 7, _seller_product(501, "110.20.00", "Ürün X · 200 µm", "kg")),
                 _line(2, "Mavi poşet 40x60, baskılı", 5000, "adet", 7),
                 _line(3, "Shrink film 25 µm", 800, "kg", 7),
-                _line(4, "Stok ürünü Y", 300, "adet", 9, _seller_product(610, "ACC-0042", "Stok ürünü Y", "adet", True)),
+                _line(4, "Ürün Y", 300, "adet", 9, _seller_product(610, "ACC-0042", "Ürün Y", "adet")),
             ],
         },
         {
@@ -81,7 +78,7 @@ _SAMPLE_RESPONSE: Dict[str, Any] = {
             "order_date": "2026-12-08T15:00:00.000+03:00",
             "seller_erp_order_no": None,
             "products_proposals": [
-                _line(7, "Gölgeleme tülü %50", 10, "rulo", 9, _seller_product(611, "ACC-0100", "Gölgeleme tülü %50", "rulo", True)),
+                _line(7, "Gölgeleme tülü %50", 10, "rulo", 9, _seller_product(611, "ACC-0100", "Gölgeleme tülü %50", "rulo")),
                 _line(8, "Baskılı torba 30x40", 2000, "adet", 7),
             ],
         },

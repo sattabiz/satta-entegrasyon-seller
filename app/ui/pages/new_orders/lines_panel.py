@@ -5,13 +5,14 @@ kapalıyken nedeni ipucunda yazar.
 """
 from typing import Callable, Optional
 
-from app.core.qt import QAbstractItemView, QFrame, QTableView, Signal
+from app.core.qt import QAbstractItemView, QFrame, Qt, QTableView, Signal
 from app.domain.models import Order, OrderLine
 from app.domain.logo_order import join_red_numbers
 from app.ui import strings
 from app.ui.components import HeaderStrip, badge, button, configure_table, label, vbox
 from app.ui.delegates.pair_tint import PairTintDelegate
 from app.ui.delegates.product_cell import ProductCellDelegate
+from app.ui.delegates.red_no_cell import RedNoCellDelegate
 from app.ui.models.lines_model import LinesTableModel
 from app.ui.models.roles import OBJECT_ROLE
 from app.ui.theme import TOKENS
@@ -27,7 +28,6 @@ class LinesPanel(QFrame):
 
     def __init__(
         self,
-        on_stock: Callable[[OrderLine, bool], bool],
         on_red_no: Callable[[OrderLine, str], bool],
         parent=None,
     ):
@@ -47,10 +47,11 @@ class LinesPanel(QFrame):
         layout.addWidget(strip)
 
         body = vbox(margin=TOKENS.space.md)
-        self.model = LinesTableModel(on_stock, on_red_no, self)
+        self.model = LinesTableModel(on_red_no, self)
         self.table = configure_table(QTableView(), self.model, stretch_column=1, column_widths=COLUMN_WIDTHS)
         self.table.setItemDelegate(PairTintDelegate(self.table))
         self.table.setItemDelegateForColumn(LinesTableModel.COL_PRODUCT, ProductCellDelegate(self.table))
+        self.table.setItemDelegateForColumn(LinesTableModel.COL_RED_NO, RedNoCellDelegate(self.table))
         self.table.setEditTriggers(
             QAbstractItemView.DoubleClicked | QAbstractItemView.EditKeyPressed | QAbstractItemView.AnyKeyPressed
         )
@@ -61,6 +62,7 @@ class LinesPanel(QFrame):
 
         self._busy = False
         self.send_button.clicked.connect(self._request_send)
+        self.table.clicked.connect(self._cell_clicked)
         self.table.selectionModel().currentRowChanged.connect(lambda current, _p: self._line_changed())
         self.model.dataChanged.connect(lambda *_: self._after_edit())
         self.set_order(None)
@@ -108,6 +110,11 @@ class LinesPanel(QFrame):
         ready = bool(order and order.ready_for_logo)
         self.send_button.setEnabled(ready and not self._busy)
         self.send_button.setToolTip("" if ready or order is None else _send_blocked_reason(order))
+
+    def _cell_clicked(self, index) -> None:
+        """Kırmızı no kutusu, görünen her metin kutusu gibi tek tıklamayla da yazmaya açılır."""
+        if self.model.flags(index) & Qt.ItemIsEditable:
+            self.table.edit(index)
 
     def _line_changed(self) -> None:
         line = self.selected_line()
