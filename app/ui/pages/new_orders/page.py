@@ -236,8 +236,8 @@ class NewOrdersPage(QWidget):
             self.status_message.emit(M.SELECT_LINE)
             return
         if line.is_matched and not line.is_planned and line.erp_id != item.code:
-            current = "{} · {}".format(line.product_name, line.erp_id) if line.erp_id else line.product_name
-            if not ask(self, M.REMATCH_TITLE, M.REMATCH_TEXT.format(line.position, current, item.name, item.code)):
+            text = M.REMATCH_TEXT.format(line.position, line.logo_product, item.name, item.code)
+            if not ask(self, M.REMATCH_TITLE, text):
                 return
         elif line.is_matched and not line.is_planned:
             self.status_message.emit(M.ALREADY_MATCHED.format(line.position, item.name))

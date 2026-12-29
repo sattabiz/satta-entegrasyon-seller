@@ -51,6 +51,7 @@ class Lines:
     COL_RED_NO = "Kırmızı no"
     UNMATCHED_BADGE = "eşleşmedi"
     PLANNED_BADGE = "Satta'ya gönderilmedi"
+    LOGO_PRODUCT_TIP = "Logo: {}"
     SEND_DISABLED_UNMATCHED = "Önce tüm kalemleri eşleştirin."
     SEND_DISABLED_PLANNED = "Önce sağdaki 'Seçili Kalemleri Eşleştir' ile eşleşmeleri Satta'ya gönderin."
     SEND_DISABLED_SENT = "Bu sipariş Logo'ya gönderildi."

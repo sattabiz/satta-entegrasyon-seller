@@ -71,11 +71,19 @@ class OrderLine:
 
     @property
     def display_product(self) -> str:
+        """Kalem tablosundaki ad: her zaman Satta'dan gelen ürün; eşleştirme bunu değiştirmez."""
+        return self.name or self.product_name
+
+    @property
+    def logo_product(self) -> str:
+        """Kalemin bağlandığı Logo ürünü (ad · kod): önce bekleyen seçim, yoksa Satta'daki eşleşme."""
         if self.planned_item is not None:
-            return "{} · {}".format(self.planned_item.name, self.planned_item.code)
-        if self.is_matched and self.product_name:
-            return "{} · {}".format(self.product_name, self.erp_id) if self.erp_id else self.product_name
-        return self.name
+            parts = (self.planned_item.name, self.planned_item.code)
+        elif self.is_matched:
+            parts = (self.product_name, self.erp_id)
+        else:
+            parts = ()
+        return " · ".join(part for part in parts if part)
 
 
 @dataclass

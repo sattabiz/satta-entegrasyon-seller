@@ -1,7 +1,9 @@
 """Kalem tablosundaki Ürün hücresi.
 
-- Eşleşmemiş kalem: müşterinin yazdığı metin italik + "eşleşmedi" rozeti.
-- Katalogdan ürün seçilmiş ama Satta'ya gönderilmemiş: seçilen ürün + "Satta'ya gönderilmedi" rozeti.
+Ad her zaman Satta'dan gelen üründür; eşleştirme yalnızca rozeti ve rengi değiştirir.
+
+- Eşleşmemiş kalem: italik + "eşleşmedi" rozeti.
+- Katalogdan ürün seçilmiş ama Satta'ya gönderilmemiş: "Satta'ya gönderilmedi" rozeti.
 - Satırın eşleşme rengi varsa zemin o renktedir (bkz. PairTintDelegate).
 """
 from app.core.qt import QColor, QFont, QStyledItemDelegate, Qt
