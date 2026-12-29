@@ -7,7 +7,7 @@ namespace LogoBridge;
 /// <summary>
 /// Logo satış siparişi (doSalesOrderSlip = ORFICHE TRCODE 1) oluşturur.
 /// Yazılan alanlar: tarih, cari, sevkiyat adresi, Özel Kod (SPECODE), Doküman İzleme No (DOCTRACKINGNR)
-/// ve stok olmayan kalemler (kod, miktar, birim). Fiyat ve ödeme bilgisi muhasebe
+/// ve stok olmayan kalemler (kod, miktar, orijinal miktar, birim). Fiyat ve ödeme bilgisi muhasebe
 /// tarafından sevkiyatta girilir.
 /// </summary>
 public static class SalesOrderWriter
@@ -16,6 +16,8 @@ public static class SalesOrderWriter
     private const string DocTrackingColumn = "DOCTRACKINGNR";
     /// <summary>Detaylar > Sevkiyat adresi kodu; Logo bunu carinin SHIPINFO kaydına (SHIPINFOREF) çevirir.</summary>
     private const string ShipAddressField = "SHIPLOC_CODE";
+    /// <summary>Sipariş satırındaki "Orijinal Miktar" sütunu.</summary>
+    private const string OriginalQuantityField = "ORG_QUANTITY";
     private const int LineTypeMaterial = 0;
 
     public static BridgeResult Create(LogoSession session, SalesOrder order)
@@ -33,7 +35,7 @@ public static class SalesOrderWriter
             fields.FieldByName("TIME").Value = PackTime(DateTime.Now);
             fields.FieldByName("ARP_CODE").Value = order.CustomerCode;
             if (!string.IsNullOrWhiteSpace(order.ShipAddressCode))          // adres cariye bağlı: cariden sonra
-                SetShipAddress(fields, order.ShipAddressCode);
+                SetRequired(fields, ShipAddressField, order.ShipAddressCode, $"Sevkiyat adresi '{order.ShipAddressCode}'", "LOGO_SHIP_ADDRESS_FAILED");
 
             if (!string.IsNullOrWhiteSpace(order.SpecialCode))
                 SetByDbColumn(fields, SpecialCodeColumn, order.SpecialCode);
@@ -52,6 +54,8 @@ public static class SalesOrderWriter
                 line.FieldByName("QUANTITY").Value = source.Quantity;
                 if (!string.IsNullOrWhiteSpace(source.UnitCode))
                     line.FieldByName("UNIT_CODE").Value = source.UnitCode;
+                // Miktarla aynı değer, sayı olarak (metin "1.000" 1 diye okunabilir); binlik ayracı Logo gösterir.
+                SetRequired(line, OriginalQuantityField, source.Quantity, $"{index + 1}. kalemin orijinal miktarı", "LOGO_ORIGINAL_QUANTITY_FAILED");
             }
 
             if (!(bool)data.Post())
@@ -68,17 +72,17 @@ public static class SalesOrderWriter
         }
     }
 
-    private static void SetShipAddress(dynamic fields, string code)
+    /// <summary>Alanı yazar; yazılamazsa sipariş kaydedilmeden anlaşılır bir hatayla durur.</summary>
+    private static void SetRequired(dynamic fields, string field, object value, string what, string errorCode)
     {
         try
         {
-            fields.FieldByName(ShipAddressField).Value = code;
+            fields.FieldByName(field).Value = value;
         }
         catch (Exception ex)
         {
             throw new BridgeException(
-                $"Sevkiyat adresi '{code}' Logo siparişine yazılamadı ({ShipAddressField} alanı).",
-                "LOGO_SHIP_ADDRESS_FAILED", ex.Message);
+                $"{what} Logo siparişine yazılamadı ({field} alanı).", errorCode, ex.Message);
         }
     }
 
