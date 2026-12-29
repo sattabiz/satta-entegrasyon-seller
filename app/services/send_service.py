@@ -3,7 +3,9 @@
 Sıra:
 1. Satta'dan sipariş taze okunur; başka katip göndermişse durulur.
 2. Logo kontrolleri: müşterinin carisi (Satta client_erp_id = CLCARD.CODE) Logo'da
-   aranır; kırmızı numaralar Doküman İzleme No alanına sığıyor mu bakılır.
+   aranır; kırmızı numaralar Doküman İzleme No alanına sığıyor mu bakılır. Sevkiyat
+   adresini katip her gönderimden önce seçer (ship_addresses -> ekran -> send);
+   Logo siparişine yazılmadıysa SendOutcome.notice ile katibe bildirilir.
 3. LogoBridge ile satış siparişi oluşturulur, yalnızca stok olmayan kalemlerle:
    tarih = Satta sipariş tarihi, Özel Kod = "P", cari kodu, her kalemde
    seller_company_product.erp_id, Satta miktarı ve seller_company_product.unit;
@@ -23,7 +25,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from app.core.errors import AppError
 from app.domain.logo_order import SPECIAL_CODE, join_red_numbers
-from app.domain.models import LogoOrderResult, Order, SendOutcome
+from app.domain.models import Customer, LogoOrderResult, Order, SendOutcome, ShipAddress
 from app.domain.send_rules import SendCheck, check_order
 from app.integrations.satta.api import SattaSellerApi
 from app.services.catalog_service import CatalogService
@@ -78,8 +80,17 @@ class SendService:
     def check(order: Order) -> SendCheck:
         return check_order(order)
 
-    def send(self, order: Order, report: Optional[Report] = None) -> SendOutcome:
-        """Arka planda çalışır. Logo siparişi oluşmadan önceki hatalar istisna olarak çıkar."""
+    def ship_addresses(self, order: Order) -> List[ShipAddress]:
+        """Arka planda: katibin seçeceği adresler (siparişin carisi), en son kullanılan önce."""
+        return self._catalog.ship_addresses(self._customer(order).ref)
+
+    def send(
+        self, order: Order, report: Optional[Report] = None, ship_address: Optional[ShipAddress] = None
+    ) -> SendOutcome:
+        """Arka planda çalışır. Logo siparişi oluşmadan önceki hatalar istisna olarak çıkar.
+
+        ship_address: katibin seçtiği adres; None ise sipariş adressiz oluşur (carinin adresi yok).
+        """
         report = report or _ignore
 
         with _step(report, STEP_CHECK_SATTA):
@@ -89,15 +100,12 @@ class SendService:
                 raise AppError("\n\n".join(check.errors))
 
         with _step(report, STEP_CHECK_LOGO) as step:
-            customer = self._catalog.customer_by_code(order.customer_code)
-            if customer is None:
-                raise AppError(
-                    "Müşterinin Logo carisi bulunamadı: Satta'daki cari kodu '{}' Logo'da yok. "
-                    "Kodu Satta'da ya da Logo'da düzeltin.".format(order.customer_code)
-                )
-            payload = self.build_payload(order, customer.code)
+            customer = self._customer(order)
+            payload = self.build_payload(order, customer.code, ship_address.code if ship_address else "")
             self._check_red_no_length(payload["doc_tracking_no"])
-            step.detail = "{} · {}".format(customer.code, customer.name)
+            step.detail = "{} · {}\nSevkiyat adresi: {}".format(
+                customer.code, customer.name, ship_address.label if ship_address else "yok"
+            )
 
         with _step(report, STEP_LOGO_ORDER) as step:
             result = self._writer.create_sales_order(payload)
@@ -113,9 +121,10 @@ class SendService:
                     )
                 )
             step.detail = "Logo ref: {} · Fiş no: {}".format(logical_ref, fiche_no or "-")
+            notice = self._verify_ship_address(logical_ref, ship_address) if ship_address else ""
 
         ok, message = self._write_back(order.id, logical_ref, red_numbers, report)
-        return SendOutcome(order.id, logical_ref, fiche_no, satta_saved=ok, message=message)
+        return SendOutcome(order.id, logical_ref, fiche_no, satta_saved=ok, message=message, notice=notice)
 
     def retry_pending(self) -> List[int]:
         """Arka planda: Satta'ya yazılması yarım kalan siparişleri tamamlar."""
@@ -130,10 +139,11 @@ class SendService:
                 log.warning("Bekleyen Satta yazması yine başarısız: sipariş %s", item["order_id"])
         return saved
 
-    def build_payload(self, order: Order, customer_code: str) -> Dict[str, Any]:
+    def build_payload(self, order: Order, customer_code: str, ship_address_code: str = "") -> Dict[str, Any]:
         return {
             "satta_order_no": order.order_no,
             "customer_code": customer_code,
+            "ship_address_code": ship_address_code,
             "date": (order.order_date or date.today()).isoformat(),
             "special_code": SPECIAL_CODE,
             "doc_tracking_no": join_red_numbers(line.red_no for line in order.logo_lines),
@@ -193,6 +203,27 @@ class SendService:
             raise AppError(
                 "Bu sipariş başka bir kullanıcı tarafından Logo'ya gönderilmiş (Logo: {}).".format(fresh.logo_order_no)
             )
+
+    def _customer(self, order: Order) -> Customer:
+        customer = self._catalog.customer_by_code(order.customer_code)
+        if customer is None:
+            raise AppError(
+                "Müşterinin Logo carisi bulunamadı: Satta'daki cari kodu '{}' Logo'da yok. "
+                "Kodu Satta'da ya da Logo'da düzeltin.".format(order.customer_code)
+            )
+        return customer
+
+    def _verify_ship_address(self, logical_ref: int, address: ShipAddress) -> str:
+        """Adres Logo siparişine gerçekten yazıldı mı; yazılmadıysa uyarı metni."""
+        try:
+            saved = self._catalog.order_ship_ref(logical_ref) == address.ref
+        except AppError as exc:  # sipariş oluştu; yalnızca doğrulama yapılamadı
+            log.warning("Siparişin sevkiyat adresi doğrulanamadı (Logo ref %s): %s", logical_ref, exc)
+            return "Sevkiyat adresinin ({}) siparişe yazıldığı doğrulanamadı; Logo'da kontrol edin.".format(address.label)
+        if saved:
+            return ""
+        log.warning("Sevkiyat adresi %s Logo siparişinde yok (Logo ref %s)", address.code, logical_ref)
+        return "Sevkiyat adresi ({}) Logo siparişine yazılmadı; siparişte Logo'da elle seçin.".format(address.label)
 
     def _check_red_no_length(self, doc_tracking_no: str) -> None:
         try:

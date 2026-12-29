@@ -133,6 +133,21 @@ class Customer:
 
 
 @dataclass
+class ShipAddress:
+    """Carinin Logo'daki sevkiyat adresi (SHIPINFO)."""
+
+    ref: int                                      # SHIPINFO.LOGICALREF
+    code: str
+    name: str = ""
+    last_used: Optional[date] = None              # bu adresle açılmış son satış siparişinin tarihi
+    address: str = ""                             # adres satırı ve şehir (seçim penceresinde gösterilir)
+
+    @property
+    def label(self) -> str:
+        return " · ".join(part for part in (self.code, self.name) if part)
+
+
+@dataclass
 class SellProduct:
     """Satta'da oluşturulacak satış ürünü (POST /api/v2/sell_company_products).
 
@@ -172,6 +187,7 @@ class SendOutcome:
     fiche_no: str                                 # Logo'nun verdiği sipariş fiş numarası (bilgi için)
     satta_saved: bool                             # kırmızı numaralar ve Logo referansı Satta'ya yazıldı mı
     message: str = ""
+    notice: str = ""                              # katibin Logo'da elle yapması gereken iş (sevkiyat adresi)
 
     @property
     def logo_order_no(self) -> str:

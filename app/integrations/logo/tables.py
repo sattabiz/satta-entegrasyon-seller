@@ -1,6 +1,6 @@
 """Logo tablo adları.
 
-Firma düzeyi: LG_<firma>_ITEMS, LG_<firma>_CLCARD, LG_<firma>_UNITSETL
+Firma düzeyi: LG_<firma>_ITEMS, LG_<firma>_CLCARD, LG_<firma>_UNITSETL, LG_<firma>_SHIPINFO
 Dönem düzeyi: LG_<firma>_<dönem>_ORFICHE, LG_<firma>_<dönem>_ORFLINE
 Numaralar int olarak doğrulandığı ve sütun adları sabit olduğu için
 SQL metnine güvenle yerleştirilir; kullanıcı girdisi her zaman parametreyle gider.
@@ -40,6 +40,10 @@ class LogoTables:
     @property
     def unitsetl(self) -> str:
         return self._firm + "_UNITSETL"
+
+    @property
+    def shipinfo(self) -> str:
+        return self._firm + "_SHIPINFO"
 
     @property
     def orfiche(self) -> str:

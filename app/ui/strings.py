@@ -98,6 +98,19 @@ class Send:
     CANNOT_SEND_TITLE = "Gönderilemez"
     SENDING = "Sipariş {} Logo'ya gönderiliyor…"
 
+    ADDRESS_TITLE = "Sevkiyat Adresi Seçin"
+    ADDRESS_TEXT = "Sipariş {} · {}\n\nSiparişin gideceği sevkiyat adresini seçin."
+    ADDRESS_LAST_USED = "Son kullanım: {}"
+    ADDRESS_NONE_TITLE = "Sevkiyat adresi yok"
+    ADDRESS_NONE_TEXT = (
+        "{} carisinin Logo'da kullanımda olan sevkiyat adresi yok.\n\n"
+        "Sipariş sevkiyat adresi olmadan gönderilsin mi?"
+    )
+    ADDRESS_OK = "Seç ve Gönder"
+    ADDRESS_CANCEL = "Vazgeç"
+    ADDRESS_LOADING = "Sevkiyat adresleri Logo'dan okunuyor…"
+    ADDRESS_CANCELLED = "Sevkiyat adresi seçilmedi; sipariş {} gönderilmedi."
+
     STEPS_TITLE = "Sipariş {} Logo'ya Gönderiliyor"
     STEP_CHECK_SATTA = "Sipariş Satta'da kontrol ediliyor"
     STEP_CHECK_LOGO = "Logo carisi ve Doküman İzleme No kontrol ediliyor"

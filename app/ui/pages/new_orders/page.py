@@ -9,7 +9,7 @@ from typing import Dict, List, Optional
 
 from app.core.qt import QSplitter, Qt, QWidget, Signal
 from app.core.tasks import TaskRunner
-from app.domain.models import CatalogItem, Order, OrderLine
+from app.domain.models import CatalogItem, Order, OrderLine, ShipAddress
 from app.domain.logo_order import SPECIAL_CODE, join_red_numbers
 from app.services import order_service as steps
 from app.services import send_service as send_steps
@@ -18,6 +18,7 @@ from app.ui import strings
 from app.ui.components import StepsDialog, ask, confirm, show_error, show_warning, vbox
 from app.ui.components.dialogs import error_text
 from app.ui.components.steps_dialog import DONE, FAILED, RUNNING
+from app.ui.pages.new_orders.address_dialog import AddressDialog
 from app.ui.pages.new_orders.catalogue_panel import CataloguePanel
 from app.ui.pages.new_orders.lines_panel import LinesPanel
 from app.ui.pages.new_orders.orders_panel import OrdersPanel
@@ -357,6 +358,33 @@ class NewOrdersPage(QWidget):
         if not confirm(self, S.CONFIRM_TITLE, text):
             return
 
+        self.lines_panel.set_busy(True)
+        self.status_message.emit(S.ADDRESS_LOADING)
+
+        def cancelled():
+            self.lines_panel.set_busy(False)
+            self.status_message.emit(S.ADDRESS_CANCELLED.format(order.order_no))
+
+        def loaded(addresses):
+            """Adres her siparişte katibe seçtirilir; carinin hiç adresi yoksa adressiz gönderim sorulur."""
+            address = None
+            if addresses:
+                address = AddressDialog.pick(self, S.ADDRESS_TEXT.format(order.order_no, order.customer_name), addresses)
+                if address is None:
+                    return cancelled()
+            elif not ask(self, S.ADDRESS_NONE_TITLE, S.ADDRESS_NONE_TEXT.format(order.customer_name)):
+                return cancelled()
+            self._send_to_logo(order, address)
+
+        def failed(error):
+            self.lines_panel.set_busy(False)
+            self.status_message.emit("")
+            show_error(self, error)
+
+        self._tasks.run(lambda: self._ctx.sender.ship_addresses(order), loaded, failed)
+
+    def _send_to_logo(self, order: Order, address: Optional[ShipAddress]) -> None:
+        S = strings.Send
         dialog = self._send_dialog(order)
         self.lines_panel.set_busy(True)
         self.status_message.emit(S.SENDING.format(order.order_no))
@@ -370,9 +398,12 @@ class NewOrdersPage(QWidget):
             order.logo_order_no = outcome.logo_order_no
             self._finish_send(order)
             if outcome.satta_saved:
-                dialog.finish(True, S.DONE_TEXT.format(order.order_no, outcome.logical_ref, outcome.fiche_no or "-"), S.CLOSE)
+                text = S.DONE_TEXT.format(order.order_no, outcome.logical_ref, outcome.fiche_no or "-")
             else:
-                dialog.finish(False, S.SATTA_PENDING_TEXT.format(outcome.logical_ref), S.CLOSE)
+                text = S.SATTA_PENDING_TEXT.format(outcome.logical_ref)
+            if outcome.notice:                     # pencere açık kalır ki katip okuyabilsin
+                text += "\n\n" + outcome.notice
+            dialog.finish(outcome.satta_saved and not outcome.notice, text, S.CLOSE)
 
         def failed(error):
             self.lines_panel.set_busy(False)
@@ -383,7 +414,7 @@ class NewOrdersPage(QWidget):
                 self._finish_send(order)
             dialog.finish(False, S.FAILED_AFTER_LOGO if created else S.FAILED, S.CLOSE)
 
-        self._tasks.run(lambda report: self._ctx.sender.send(order, report), sent, failed, on_progress=progress)
+        self._tasks.run(lambda report: self._ctx.sender.send(order, report, address), sent, failed, on_progress=progress)
 
     def _send_dialog(self, order: Order) -> StepsDialog:
         S = strings.Send

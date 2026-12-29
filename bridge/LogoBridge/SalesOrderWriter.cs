@@ -6,7 +6,7 @@ namespace LogoBridge;
 
 /// <summary>
 /// Logo satış siparişi (doSalesOrderSlip = ORFICHE TRCODE 1) oluşturur.
-/// Yazılan alanlar: tarih, cari, Özel Kod (SPECODE), Doküman İzleme No (DOCTRACKINGNR)
+/// Yazılan alanlar: tarih, cari, sevkiyat adresi, Özel Kod (SPECODE), Doküman İzleme No (DOCTRACKINGNR)
 /// ve stok olmayan kalemler (kod, miktar, birim). Fiyat ve ödeme bilgisi muhasebe
 /// tarafından sevkiyatta girilir.
 /// </summary>
@@ -14,6 +14,8 @@ public static class SalesOrderWriter
 {
     private const string SpecialCodeColumn = "SPECODE";
     private const string DocTrackingColumn = "DOCTRACKINGNR";
+    /// <summary>Detaylar > Sevkiyat adresi kodu; Logo bunu carinin SHIPINFO kaydına (SHIPINFOREF) çevirir.</summary>
+    private const string ShipAddressField = "SHIPLOC_CODE";
     private const int LineTypeMaterial = 0;
 
     public static BridgeResult Create(LogoSession session, SalesOrder order)
@@ -30,6 +32,8 @@ public static class SalesOrderWriter
             fields.FieldByName("DATE").Value = date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
             fields.FieldByName("TIME").Value = PackTime(DateTime.Now);
             fields.FieldByName("ARP_CODE").Value = order.CustomerCode;
+            if (!string.IsNullOrWhiteSpace(order.ShipAddressCode))          // adres cariye bağlı: cariden sonra
+                SetShipAddress(fields, order.ShipAddressCode);
 
             if (!string.IsNullOrWhiteSpace(order.SpecialCode))
                 SetByDbColumn(fields, SpecialCodeColumn, order.SpecialCode);
@@ -61,6 +65,20 @@ public static class SalesOrderWriter
         finally
         {
             try { Marshal.ReleaseComObject(data); } catch { /* yoksay */ }
+        }
+    }
+
+    private static void SetShipAddress(dynamic fields, string code)
+    {
+        try
+        {
+            fields.FieldByName(ShipAddressField).Value = code;
+        }
+        catch (Exception ex)
+        {
+            throw new BridgeException(
+                $"Sevkiyat adresi '{code}' Logo siparişine yazılamadı ({ShipAddressField} alanı).",
+                "LOGO_SHIP_ADDRESS_FAILED", ex.Message);
         }
     }
 

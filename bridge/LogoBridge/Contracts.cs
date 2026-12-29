@@ -28,6 +28,8 @@ public sealed class SalesOrder
     [JsonPropertyName("special_code")] public string SpecialCode { get; set; } = "";
     /// <summary>ORFICHE.DOCTRACKINGNR (Doküman İzleme No): kırmızı numaralar, girildiği gibi.</summary>
     [JsonPropertyName("doc_tracking_no")] public string DocTrackingNo { get; set; } = "";
+    /// <summary>Carinin sevkiyat adresi kodu (SHIPINFO.CODE). Boşsa siparişe adres yazılmaz.</summary>
+    [JsonPropertyName("ship_address_code")] public string ShipAddressCode { get; set; } = "";
     [JsonPropertyName("lines")] public List<SalesOrderLine> Lines { get; set; } = new();
 }
 
