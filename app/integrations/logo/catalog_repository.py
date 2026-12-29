@@ -4,7 +4,7 @@ from typing import Any, List, Optional, Sequence
 
 from app.config.schema import LogoSqlSettings
 from app.core.errors import IntegrationError
-from app.domain.models import CatalogItem, Customer
+from app.domain.models import CatalogItem, Customer, ShipAddress
 from app.integrations.logo import queries
 from app.integrations.logo.connection import describe_sql_error, open_connection
 from app.domain.logo_order import RED_NO_COLUMN
@@ -24,6 +24,10 @@ class CatalogRepository(Protocol):
     def ordering_customers(self) -> List[Customer]: ...
 
     def customer_by_code(self, code: str) -> Optional[Customer]: ...
+
+    def ship_addresses(self, customer_ref: int) -> List[ShipAddress]: ...
+
+    def order_ship_ref(self, logical_ref: int) -> int: ...
 
     def order_fiche_no(self, logical_ref: int) -> str: ...
 
@@ -53,6 +57,23 @@ class SqlCatalogRepository:
     def customer_by_code(self, code: str) -> Optional[Customer]:
         rows = self._fetch(queries.customer_by_code_query(self._tables), code)
         return Customer(ref=int(rows[0][0]), code=_text(rows[0][1]), name=_text(rows[0][2])) if rows else None
+
+    def ship_addresses(self, customer_ref: int) -> List[ShipAddress]:
+        rows = self._fetch(queries.ship_addresses_query(self._tables), customer_ref, customer_ref)
+        return [
+            ShipAddress(
+                ref=int(r[0]),
+                code=_text(r[1]),
+                name=_text(r[2]),
+                last_used=_as_date(r[3]),
+                address=", ".join(part for part in (_text(r[4]), _text(r[5])) if part),
+            )
+            for r in rows
+        ]
+
+    def order_ship_ref(self, logical_ref: int) -> int:
+        rows = self._fetch(queries.order_ship_ref_query(self._tables), logical_ref)
+        return int(rows[0][0] or 0) if rows else 0
 
     def order_fiche_no(self, logical_ref: int) -> str:
         rows = self._fetch(queries.order_fiche_no_query(self._tables), logical_ref)

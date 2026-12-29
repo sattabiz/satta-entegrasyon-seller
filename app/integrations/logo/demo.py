@@ -6,12 +6,21 @@ client_erp_id değerleriyle (120.01.001, 120.01.002, 120.01.003) uyumludur;
 """
 import itertools
 from datetime import date
-from typing import List, Optional
+from typing import Dict, List, Optional
 
-from app.domain.models import CatalogItem, Customer, LogoOrderResult
+from app.domain.models import CatalogItem, Customer, LogoOrderResult, ShipAddress
 
 _CUSTOMERS = [Customer(1001, "120.01.001", "Müşteri A"), Customer(1002, "120.01.002", "Müşteri B")]
 _OTHER_CUSTOMERS = [Customer(1003, "120.01.003", "Müşteri C")]  # siparişi olmayan cari
+
+# A: iki adres, B: tek adres, C: adres yok
+_SHIP_ADDRESSES = {
+    1001: [
+        ShipAddress(12, "02", "Fabrika", date(2026, 12, 5), "Sanayi Sitesi 5. Blok, Mersin"),
+        ShipAddress(11, "01", "Merkez", date(2026, 9, 2), "Atatürk Cad. No: 1, Adana"),
+    ],
+    1002: [ShipAddress(13, "01", "Merkez")],
+}
 
 _ITEMS = [
     CatalogItem(1, "150.40.60", "Mavi poşet 40x60 baskılı", "ADET", 20.0, "SS-0912", date(2026, 10, 14), "308901", 1001, "Müşteri A"),
@@ -36,6 +45,12 @@ class DemoCatalogRepository:
     def customer_by_code(self, code: str) -> Optional[Customer]:
         return next((c for c in _CUSTOMERS + _OTHER_CUSTOMERS if c.code == code), None)
 
+    def ship_addresses(self, customer_ref: int) -> List[ShipAddress]:
+        return list(_SHIP_ADDRESSES.get(customer_ref, []))
+
+    def order_ship_ref(self, logical_ref: int) -> int:
+        return DemoLogoOrderWriter.ship_refs.get(logical_ref, 0)
+
     def order_fiche_no(self, logical_ref: int) -> str:
         return ""
 
@@ -48,10 +63,15 @@ class DemoCatalogRepository:
 
 class DemoLogoOrderWriter:
     _numbers = itertools.count(1001)
+    ship_refs: Dict[int, int] = {}               # demo sipariş referansı -> sevkiyat adresi
 
     def test_connection(self) -> str:
         return "Demo mod: Logo bağlantısı simüle edildi."
 
     def create_sales_order(self, payload: dict) -> LogoOrderResult:
         number = next(self._numbers)
+        customer = next(c for c in _CUSTOMERS + _OTHER_CUSTOMERS if c.code == payload["customer_code"])
+        for address in _SHIP_ADDRESSES.get(customer.ref, []):
+            if address.code == payload["ship_address_code"]:
+                self.ship_refs[50000 + number] = address.ref
         return LogoOrderResult(fiche_no="DEMO-{:05d}".format(number), logical_ref=50000 + number)

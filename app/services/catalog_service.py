@@ -7,7 +7,7 @@ import threading
 from typing import Dict, List, Optional, Tuple
 
 from app.domain.customer_match import customer_by_name
-from app.domain.models import CatalogItem, Customer
+from app.domain.models import CatalogItem, Customer, ShipAddress
 from app.integrations.logo.catalog_repository import CatalogRepository
 
 
@@ -70,6 +70,13 @@ class CatalogService:
             return found, False
         found = customer_by_name(name, self.customers())
         return found, found is not None
+
+    def ship_addresses(self, customer_ref: int) -> List[ShipAddress]:
+        """Önbelleğe alınmaz: gönderim anındaki adresler ve son kullanım geçerlidir."""
+        return self._repository.ship_addresses(customer_ref)
+
+    def order_ship_ref(self, logical_ref: int) -> int:
+        return self._repository.order_ship_ref(logical_ref)
 
     def order_fiche_no(self, logical_ref: int) -> str:
         return self._repository.order_fiche_no(logical_ref)

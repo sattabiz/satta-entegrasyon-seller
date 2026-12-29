@@ -80,6 +80,30 @@ def customer_by_code_query(tables: LogoTables) -> str:
     )
 
 
+def ship_addresses_query(tables: LogoTables) -> str:
+    """Carinin kullanımdaki (ACTIVE = 0) sevkiyat adresleri; satış siparişinde en son kullanılan önce.
+
+    Parametreler: CLCARD.LOGICALREF (iki kez).
+    """
+    return """
+SELECT S.LOGICALREF AS ref, S.CODE AS code, S.NAME AS name, U.LAST_DATE AS last_used, S.ADDR1 AS addr1, S.CITY AS city
+FROM {shipinfo} S WITH (NOLOCK)
+LEFT JOIN (
+    SELECT SHIPINFOREF, MAX(DATE_) AS LAST_DATE, MAX(LOGICALREF) AS LAST_REF
+    FROM {orfiche} WITH (NOLOCK)
+    WHERE CLIENTREF = ? AND TRCODE = 1 AND SHIPINFOREF > 0
+    GROUP BY SHIPINFOREF
+) U ON U.SHIPINFOREF = S.LOGICALREF
+WHERE S.CLIENTREF = ? AND S.ACTIVE = 0
+ORDER BY CASE WHEN U.LAST_DATE IS NULL THEN 1 ELSE 0 END, U.LAST_DATE DESC, U.LAST_REF DESC, S.CODE
+""".format(shipinfo=tables.shipinfo, orfiche=tables.orfiche).strip()
+
+
+def order_ship_ref_query(tables: LogoTables) -> str:
+    """Siparişe yazılmış sevkiyat adresi (SHIPINFO.LOGICALREF)."""
+    return "SELECT SHIPINFOREF FROM {} WITH (NOLOCK) WHERE LOGICALREF = ?".format(tables.orfiche)
+
+
 def order_fiche_no_query(tables: LogoTables) -> str:
     return "SELECT FICHENO FROM {} WITH (NOLOCK) WHERE LOGICALREF = ?".format(tables.orfiche)
 
