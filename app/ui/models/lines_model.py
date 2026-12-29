@@ -97,6 +97,8 @@ class LinesTableModel(QAbstractTableModel):
             return self.pair_color(line)
         if role in (Qt.DisplayRole, Qt.EditRole):
             return self._display(line, column, role)
+        if role == Qt.ToolTipRole and column == self.COL_PRODUCT:
+            return S.LOGO_PRODUCT_TIP.format(line.logo_product) if line.logo_product else None
         if role == Qt.ForegroundRole and column == self.COL_RED_NO and line.is_stock:
             return QColor(TOKENS.color.text_muted)
         if role == Qt.TextAlignmentRole and column == self.COL_STOCK:
