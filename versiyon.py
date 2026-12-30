@@ -1,6 +1,6 @@
 APP_NAME = "SattaEntegrasyonSeller"
 APP_DISPLAY_NAME = "Satta Entegrasyon - Seller"
-APP_VERSION = "0.1.1"
+APP_VERSION = "0.1.2"
 APP_PUBLISHER = "Satta"
 
 # Güncellemeler bu GitHub deposunun "latest release" kaydından okunur.
