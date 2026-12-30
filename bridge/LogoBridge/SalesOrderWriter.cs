@@ -6,7 +6,7 @@ namespace LogoBridge;
 
 /// <summary>
 /// Logo satış siparişi (doSalesOrderSlip = ORFICHE TRCODE 1) oluşturur.
-/// Yazılan alanlar: tarih, cari, sevkiyat adresi, Özel Kod (SPECODE), Doküman İzleme No (DOCTRACKINGNR)
+/// Yazılan alanlar: tarih, cari, sevkiyat adresi, durum (Sevkedilebilir), Özel Kod (SPECODE), Doküman İzleme No (DOCTRACKINGNR)
 /// ve stok olmayan kalemler (kod, miktar, orijinal miktar, birim). Fiyat ve ödeme bilgisi muhasebe
 /// tarafından sevkiyatta girilir.
 /// </summary>
@@ -18,6 +18,9 @@ public static class SalesOrderWriter
     private const string ShipAddressField = "SHIPLOC_CODE";
     /// <summary>Sipariş satırındaki "Orijinal Miktar" sütunu.</summary>
     private const string OriginalQuantityField = "ORG_QUANTITY";
+    /// <summary>Sipariş durumu (ORFICHE.STATUS): 1 Öneri, 2 Sevkedilemez, 4 Sevkedilebilir. Yazılmazsa Logo Öneri açar.</summary>
+    private const string OrderStatusField = "ORDER_STATUS";
+    private const int OrderStatusShippable = 4;
     private const int LineTypeMaterial = 0;
 
     public static BridgeResult Create(LogoSession session, SalesOrder order)
@@ -36,6 +39,8 @@ public static class SalesOrderWriter
             fields.FieldByName("ARP_CODE").Value = order.CustomerCode;
             if (!string.IsNullOrWhiteSpace(order.ShipAddressCode))          // adres cariye bağlı: cariden sonra
                 SetRequired(fields, ShipAddressField, order.ShipAddressCode, $"Sevkiyat adresi '{order.ShipAddressCode}'", "LOGO_SHIP_ADDRESS_FAILED");
+
+            SetRequired(fields, OrderStatusField, OrderStatusShippable, "Sipariş durumu (Sevkedilebilir)", "LOGO_ORDER_STATUS_FAILED");
 
             if (!string.IsNullOrWhiteSpace(order.SpecialCode))
                 SetByDbColumn(fields, SpecialCodeColumn, order.SpecialCode);
